@@ -31,8 +31,15 @@
     </ItemGroup>
   </Target>
 
+  <!--
+    AfterTargets="Compile": Compile hedefi CoreCompile ve _CreateAppHost'u kapsar. Böylece hem dll hem
+    apphost hazırdır, ama henüz bin\'e kopyalanmamıştır. (BeforeTargets="CopyFilesToOutputDirectory"
+    yetmez: apphost, o hedefin DependsOnTargets'ındaki _CopySourceItemsToOutputDirectory ile daha önce kopyalanır.)
+    Sıra önemli: önce dll, sonra apphost imzalanır; apphost dll'den yeni kalır ve _CreateAppHost
+    sonraki derlemede gereksiz yere yeniden çalışmaz.
+  -->
   <Target Name="KalkanSignOutputs"
-          BeforeTargets="CopyFilesToOutputDirectory"
+          AfterTargets="Compile"
           DependsOnTargets="KalkanCollectFilesToSign"
           Condition="'$(KalkanSignThumbprint)' != ''"
           Inputs="@(_KalkanToSign)"
