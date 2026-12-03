@@ -25,8 +25,9 @@
   <Target Name="KalkanCollectFilesToSign" Condition="'$(KalkanSignThumbprint)' != ''">
     <ItemGroup>
       <_KalkanToSign Include="@(IntermediateAssembly->'%(FullPath)')" />
-      <_KalkanToSign Include="$(ProjectDir)$(AppHostIntermediatePath)"
-                     Condition="'$(AppHostIntermediatePath)' != '' and Exists('$(ProjectDir)$(AppHostIntermediatePath)')" />
+      <!-- AppHostIntermediatePath SDK tarafından zaten tam yol olarak verilir (obj\...\apphost.exe). -->
+      <_KalkanToSign Include="$(AppHostIntermediatePath)"
+                     Condition="'$(AppHostIntermediatePath)' != '' and Exists('$(AppHostIntermediatePath)')" />
     </ItemGroup>
   </Target>
 

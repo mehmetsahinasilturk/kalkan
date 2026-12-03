@@ -89,6 +89,8 @@ jobs:
             throw 'Test dosyası kaybolmuş: tarayıcı dosyaya dokunmamalıydı.'
           }
           Write-Host 'Duman testi başarılı: temiz=0, tehdit=1, dosya yerinde.'
+          # Son "kalkan scan" bilerek 1 döndürdü; Actions bunu adımın sonucu saymasın.
+          exit 0
 
       - name: Test sonuçlarını yükle
         if: always()
