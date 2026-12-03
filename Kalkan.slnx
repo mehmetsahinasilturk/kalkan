@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kalkan.Cli/Kalkan.Cli.csproj" />
+    <Project Path="src/Kalkan.Core/Kalkan.Core.csproj" />
+    <Project Path="src/Kalkan.Engines/Kalkan.Engines.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kalkan.Tests/Kalkan.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,37 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{csproj,props,targets,xml,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace
+dotnet_sort_system_directives_first = true
+csharp_prefer_braces = when_multiline:suggestion
+dotnet_style_readonly_field = true:warning
+
+# Kütüphane kodunda ConfigureAwait zorunluluğu gürültü yaratır; Kalkan'ın UI/senkronizasyon bağlamı
+# taşıyan kütüphanesi yok, bu yüzden kapatıldı.
+dotnet_diagnostic.CA2007.severity = none
+# CLI'nin Türkçe metinleri şimdilik kodda; arayüz (6. Aşama) çoklu dil için resx kaynaklarını kullanacak.
+dotnet_diagnostic.CA1303.severity = none
+# Yüksek frekanslı log yolları zaten LoggerMessage kaynak üreteciyle yazılıyor; geri kalanı öneri seviyesinde.
+dotnet_diagnostic.CA1848.severity = suggestion
+
+[tests/**.cs]
+# Test adlarında alt çizgi okunabilirlik için kullanılır.
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.CA1062.severity = none

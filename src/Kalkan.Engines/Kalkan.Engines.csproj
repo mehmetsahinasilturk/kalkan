@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Kalkan.Engines</RootNamespace>
+    <Description>Kalkan tarama motorları: Hash (1. Aşama), ClamAV ve YARA (2. Aşama), Sezgisel (4. Aşama).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>kalkan</AssemblyName>
+    <RootNamespace>Kalkan.Cli</RootNamespace>
+    <Description>Kalkan komut satırı tarayıcısı.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

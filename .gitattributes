@@ -1,0 +1,16 @@
+# Satır sonları: depoda LF, Windows'ta çalışma kopyasında git'in varsayılanı.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.props   text
+*.targets text
+*.slnx    text
+*.md      text
+*.yml     text
+*.ps1     text eol=crlf
+
+*.png binary
+*.ico binary
+*.dll binary
+*.exe binary

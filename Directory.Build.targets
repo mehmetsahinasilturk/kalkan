@@ -1,0 +1,60 @@
+<Project>
+
+  <!--
+    İsteğe bağlı Authenticode imzalama (ADR 0006, docs/signing.md).
+
+    Neden: Smart App Control açık makinelerde imzasız Kalkan DLL'leri yüklenemiyor.
+    Sertifika parmak izi verilmezse bu hedef HİÇ çalışmaz; CI ve imzasız derleme etkilenmez.
+
+    Kullanım (sertifika, örn. Certum SimplySign sanal kartı, kullanıcı deposunda görünür olmalı):
+      $env:KALKAN_SIGN_THUMBPRINT = "<SHA1 parmak izi>"
+      dotnet build Kalkan.slnx
+
+    Ne imzalanır: obj\ altındaki derleme çıktısı (dll) ve apphost (exe), bin\'e kopyalanmadan ÖNCE.
+    Böylece bağımlı projeler (testler, CLI) imzalı kopyayı alır ve artımlı derleme imzasız
+    dosyayı geri kopyalamaz. Dosya yeniden derlenmediyse imza tekrar atılmaz (damga dosyası).
+  -->
+  <PropertyGroup>
+    <KalkanSignThumbprint Condition="'$(KalkanSignThumbprint)' == ''">$(KALKAN_SIGN_THUMBPRINT)</KalkanSignThumbprint>
+    <KalkanTimestampUrl Condition="'$(KalkanTimestampUrl)' == ''">$(KALKAN_TIMESTAMP_URL)</KalkanTimestampUrl>
+    <KalkanTimestampUrl Condition="'$(KalkanTimestampUrl)' == ''">http://time.certum.pl</KalkanTimestampUrl>
+    <KalkanSignToolPath Condition="'$(KalkanSignToolPath)' == ''">$(KALKAN_SIGNTOOL)</KalkanSignToolPath>
+    <_KalkanSignStamp>$(IntermediateOutputPath)kalkan.authenticode.stamp</_KalkanSignStamp>
+  </PropertyGroup>
+
+  <Target Name="KalkanCollectFilesToSign" Condition="'$(KalkanSignThumbprint)' != ''">
+    <ItemGroup>
+      <_KalkanToSign Include="@(IntermediateAssembly->'%(FullPath)')" />
+      <_KalkanToSign Include="$(ProjectDir)$(AppHostIntermediatePath)"
+                     Condition="'$(AppHostIntermediatePath)' != '' and Exists('$(ProjectDir)$(AppHostIntermediatePath)')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="KalkanSignOutputs"
+          BeforeTargets="CopyFilesToOutputDirectory"
+          DependsOnTargets="KalkanCollectFilesToSign"
+          Condition="'$(KalkanSignThumbprint)' != ''"
+          Inputs="@(_KalkanToSign)"
+          Outputs="$(_KalkanSignStamp)">
+
+    <!-- signtool yolu verilmediyse Windows SDK klasöründe aranır (en yüksek sürüm sona düşer). -->
+    <ItemGroup Condition="'$(KalkanSignToolPath)' == ''">
+      <_KalkanSignToolCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.*\x64\signtool.exe" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(KalkanSignToolPath)' == ''">
+      <KalkanSignToolPath>%(_KalkanSignToolCandidate.FullPath)</KalkanSignToolPath>
+    </PropertyGroup>
+
+    <Error Condition="'$(KalkanSignToolPath)' == '' or !Exists('$(KalkanSignToolPath)')"
+           Text="signtool.exe bulunamadı. Windows SDK 'Signing Tools' bileşenini kurun veya KALKAN_SIGNTOOL ortam değişkenini ayarlayın (docs/signing.md)." />
+
+    <!-- SHA-256 özet + RFC 3161 zaman damgası: sertifika süresi dolsa da imza geçerli kalır. -->
+    <Exec Command="&quot;$(KalkanSignToolPath)&quot; sign /sha1 $(KalkanSignThumbprint) /fd SHA256 /tr &quot;$(KalkanTimestampUrl)&quot; /td SHA256 /q &quot;%(_KalkanToSign.Identity)&quot;" />
+
+    <Touch Files="$(_KalkanSignStamp)" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(_KalkanSignStamp)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

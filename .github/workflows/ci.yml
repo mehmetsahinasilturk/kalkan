@@ -1,0 +1,156 @@
+# Kalkan CI: Windows üzerinde derleme, birim testleri ve CLI duman testi.
+# Geliştirme makinesinde Smart App Control imzasız DLL'leri engellediği için (ADR 0006)
+# doğrulamanın asıl yeri burasıdır. Gerçek zararlı yazılım KULLANILMAZ; yalnızca
+# Kalkan'a özgü zararsız test imzası ve bellekte birleştirilen EICAR kullanılır.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  CONFIGURATION: Release
+
+jobs:
+  build-test:
+    name: Derle ve test et (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v5
+
+      - name: .NET SDK kur (global.json)
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Paketleri geri yükle
+        run: dotnet restore Kalkan.slnx
+
+      - name: Derle (uyarılar hata sayılır)
+        run: dotnet build Kalkan.slnx --no-restore -c $env:CONFIGURATION
+
+      - name: Birim ve entegrasyon testleri
+        run: >
+          dotnet test Kalkan.slnx --no-build -c $env:CONFIGURATION
+          --logger "trx;LogFileName=kalkan-tests.trx"
+          --logger "console;verbosity=normal"
+          --results-directory TestResults
+
+      - name: CLI duman testi (zararsız test imzası)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD "src/Kalkan.Cli/bin/$env:CONFIGURATION/net10.0/kalkan.exe"
+          $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-home'
+
+          # 1) Temiz klasör: çıkış kodu 0 olmalı.
+          $clean = Join-Path $env:RUNNER_TEMP 'kalkan-clean'
+          New-Item -ItemType Directory -Force $clean | Out-Null
+          Set-Content -Path (Join-Path $clean 'readme.txt') -Value 'temiz dosya' -Encoding utf8
+          & $kalkan scan $clean
+          if ($LASTEXITCODE -ne 0) { throw "Temiz klasör taramasında beklenen çıkış kodu 0, gelen $LASTEXITCODE" }
+
+          # 2) Zararsız test dosyası: tespit edilmeli, çıkış kodu 1 olmalı.
+          $infected = Join-Path $env:RUNNER_TEMP 'kalkan-smoke'
+          New-Item -ItemType Directory -Force $infected | Out-Null
+          & $kalkan testfile $infected
+          if ($LASTEXITCODE -ne 0) { throw "testfile komutu başarısız: $LASTEXITCODE" }
+
+          $json = & $kalkan scan $infected --json
+          $code = $LASTEXITCODE
+          $json | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'smoke-report.json') -Encoding utf8
+          if ($code -ne 1) { throw "Tehdit taramasında beklenen çıkış kodu 1, gelen $code" }
+
+          $report = $json | Out-String | ConvertFrom-Json
+          $names = @($report.threats | ForEach-Object { $_.threatName })
+          if ($names -notcontains 'Kalkan.Test.HarmlessSignature') {
+            throw "Beklenen tespit bulunamadı. Gelen: $($names -join ', ')"
+          }
+
+          # 3) Dosya yerinde kalmalı: 1. Aşamada Kalkan hiçbir dosyayı taşımaz/silmez.
+          if (-not (Test-Path (Join-Path $infected 'kalkan-test-signature.txt'))) {
+            throw 'Test dosyası kaybolmuş: tarayıcı dosyaya dokunmamalıydı.'
+          }
+          Write-Host 'Duman testi başarılı: temiz=0, tehdit=1, dosya yerinde.'
+
+      - name: Test sonuçlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            TestResults/
+            ${{ runner.temp }}/smoke-report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
+  # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.
+  # Bu imza Smart App Control için geçerli DEĞİLDİR; amaç yalnızca hangi dosyaların imzalandığını sınamak.
+  signing-plumbing:
+    name: İmzalama tesisatı testi
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Geçici test sertifikasıyla imzalı derle ve doğrula
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Kalkan CI Plumbing Test' `
+                    -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          try {
+            $env:KALKAN_SIGN_THUMBPRINT = $cert.Thumbprint
+            $env:KALKAN_TIMESTAMP_URL = 'http://timestamp.digicert.com'
+
+            function Assert-Signed([string]$dir) {
+              $files = Get-ChildItem $dir -File | Where-Object { $_.Name -like 'Kalkan*.dll' -or $_.Name -in 'kalkan.exe','kalkan.dll','Kalkan.Tests.exe' }
+              if ($files.Count -lt 3) { throw "İmzalanacak dosya bulunamadı: $dir" }
+              foreach ($f in $files) {
+                $sig = Get-AuthenticodeSignature $f.FullName
+                if ($null -eq $sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
+                  throw "İmzasız veya yanlış imzalı: $($f.FullName)"
+                }
+                if ($null -eq $sig.TimeStamperCertificate) { throw "Zaman damgası yok: $($f.FullName)" }
+              }
+              Write-Host "İmzalı ($($files.Count) dosya): $dir"
+            }
+
+            dotnet build Kalkan.slnx -c Release
+            if ($LASTEXITCODE -ne 0) { throw 'İmzalı derleme başarısız' }
+            Assert-Signed 'src/Kalkan.Cli/bin/Release/net10.0'
+            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0'
+
+            # Artımlı derleme imzasız kopyayı geri getirmemeli.
+            dotnet build Kalkan.slnx -c Release
+            if ($LASTEXITCODE -ne 0) { throw 'Artımlı derleme başarısız' }
+            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0'
+          }
+          finally {
+            Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force
+          }
