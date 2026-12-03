@@ -41,4 +41,13 @@ public sealed class VerdictAggregatorTests
     public void Partial_failure_with_a_clean_engine_is_clean()
         => VerdictAggregator.Aggregate([F("A", EngineResult.Failed("x")), F("B", EngineResult.Clean)], Threshold)
             .ShouldBe(Verdict.Clean);
+
+    [Fact]
+    public void Not_scanned_counts_neither_as_success_nor_failure()
+    {
+        VerdictAggregator.Aggregate([F("A", EngineResult.Failed("x")), F("B", EngineResult.NotScanned("büyük"))], Threshold)
+            .ShouldBe(Verdict.Error);
+        VerdictAggregator.Aggregate([F("A", EngineResult.Clean), F("B", EngineResult.NotScanned("büyük"))], Threshold)
+            .ShouldBe(Verdict.Clean);
+    }
 }

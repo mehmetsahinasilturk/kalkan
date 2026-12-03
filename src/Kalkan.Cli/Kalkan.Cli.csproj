@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
     <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+    <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
   </ItemGroup>
 
   <ItemGroup>

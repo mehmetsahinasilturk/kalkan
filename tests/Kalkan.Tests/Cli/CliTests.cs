@@ -97,7 +97,8 @@ public sealed class CliTests : IDisposable
         string list = _work.WriteFile("liste.txt", $"# test listesi\n{hash};Kalkan.Test.CustomList;High\n");
 
         (await RunAsync("db", "import", list)).ShouldBe(ExitCodes.Clean, _err.ToString());
-        File.Exists(Path.Combine(_home.Path, "signatures", "liste.txt")).ShouldBeTrue();
+        (await RunAsync("db", "info")).ShouldBe(ExitCodes.Clean);
+        _out.ToString().ShouldContain("user:liste.txt");
 
         int exit = await RunAsync("scan", Path.Combine(_work.Path, "hedef"));
 
@@ -111,7 +112,40 @@ public sealed class CliTests : IDisposable
         string list = _work.WriteFile("bozuk.txt", "bu bir hash değil\n");
 
         (await RunAsync("db", "import", list)).ShouldBe(ExitCodes.Error);
-        Directory.Exists(Path.Combine(_home.Path, "signatures")).ShouldBeFalse();
+        (await RunAsync("db", "info")).ShouldBe(ExitCodes.Clean);
+        _out.ToString().ShouldNotContain("user:");
+    }
+
+    [Fact]
+    public async Task Scan_with_quarantine_moves_file_and_restore_brings_it_back()
+    {
+        string file = _work.WriteFile("t.txt", BuiltInSignatures.HarmlessTestBytes);
+
+        (await RunAsync("scan", _work.Path, "--quarantine", "--no-clamav")).ShouldBe(ExitCodes.ThreatsFound);
+        File.Exists(file).ShouldBeFalse();
+        _out.ToString().ShouldContain("Karantinaya alındı");
+
+        (await RunAsync("quarantine", "delete", "0000")).ShouldBe(ExitCodes.Error);
+        (await RunAsync("quarantine", "list")).ShouldBe(ExitCodes.Clean);
+        string id = _out.ToString().Split('\n').Select(l => l.Trim()).Last(l => l.Contains("Kalkan.Test.HarmlessSignature", StringComparison.Ordinal)).Split(' ')[0];
+
+        // Onay olmadan (etkileşimsiz) geri yükleme yapılmaz.
+        (await RunAsync("quarantine", "restore", id)).ShouldBe(ExitCodes.Error);
+        File.Exists(file).ShouldBeFalse();
+
+        (await RunAsync("quarantine", "restore", id, "--yes")).ShouldBe(ExitCodes.Clean, _err.ToString());
+        File.ReadAllBytes(file).ShouldBe(BuiltInSignatures.HarmlessTestBytes);
+
+        (await RunAsync("history")).ShouldBe(ExitCodes.Clean);
+    }
+
+    [Fact]
+    public async Task Remote_clamd_address_is_rejected_for_privacy()
+    {
+        _work.WriteFile("a.txt", "x");
+
+        (await RunAsync("scan", _work.Path, "--clamd", "10.1.2.3:3310")).ShouldBe(ExitCodes.Error);
+        _err.ToString().ShouldContain("Gizlilik");
     }
 
     [Fact]

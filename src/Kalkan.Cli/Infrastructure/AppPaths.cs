@@ -4,8 +4,8 @@ namespace Kalkan.Cli.Infrastructure;
 /// Kalkan'ın veri klasörleri.
 /// </summary>
 /// <remarks>
-/// 1. Aşamada servis olmadığı için veriler kullanıcıya özel <c>%LOCALAPPDATA%\Kalkan</c> altında tutulur.
-/// 5. Aşamada (Windows Service) imzalar ve karantina, ACL ile korunan <c>%ProgramData%\Kalkan</c>'a taşınacak.
+/// Servis olmadığı sürece veriler kullanıcıya özel <c>%LOCALAPPDATA%\Kalkan</c> altında tutulur.
+/// 5. Aşamada (Windows Service) veritabanı ve karantina, ACL ile korunan <c>%ProgramData%\Kalkan</c>'a taşınacak.
 /// <c>KALKAN_HOME</c> ortam değişkeni kökü değiştirir (testler ve taşınabilir kullanım için).
 /// </remarks>
 internal sealed class AppPaths
@@ -17,15 +17,23 @@ internal sealed class AppPaths
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         Root = Path.GetFullPath(root);
-        SignaturesDirectory = Path.Combine(Root, "signatures");
+        DatabasePath = Path.Combine(Root, Storage.KalkanDatabase.DefaultFileName);
+        QuarantineDirectory = Path.Combine(Root, "quarantine");
+        YaraRulesDirectory = Path.Combine(Root, "rules", "yara");
         LogsDirectory = Path.Combine(Root, "logs");
     }
 
     /// <summary>Veri kök klasörü.</summary>
     public string Root { get; }
 
-    /// <summary>Kullanıcı hash listelerinin (*.txt) bulunduğu klasör.</summary>
-    public string SignaturesDirectory { get; }
+    /// <summary>SQLite veritabanı (hash imzaları, tarama geçmişi, karantina dizini).</summary>
+    public string DatabasePath { get; }
+
+    /// <summary>Şifreli karantina kasası.</summary>
+    public string QuarantineDirectory { get; }
+
+    /// <summary>Kullanıcı/güncelleyici YARA kuralları (<c>*.yar</c>, <c>*.yara</c>).</summary>
+    public string YaraRulesDirectory { get; }
 
     /// <summary>Günlük dosyalarının klasörü.</summary>
     public string LogsDirectory { get; }

@@ -1,10 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Kalkan.Core.Scanning;
+using Kalkan.Storage.History;
 
 namespace Kalkan.Cli.Output;
 
+/// <summary>Bir tehdit için uygulanan işlem ve ayrıntısı (karantina kimliği veya hata nedeni).</summary>
+internal sealed record ThreatOutcome(ThreatAction Action, string? Detail = null);
+
 /// <summary>Tarama özetini makine tarafından okunabilir JSON olarak yazar (betikler ve ileride UI/servis için).</summary>
+/// <remarks>
+/// Şema sürümü 1; 2. Aşamada yalnızca alan eklendi (<c>disabledEngines</c>, tehdit başına <c>action</c>),
+/// mevcut alanlar değişmedi.
+/// </remarks>
 internal static class JsonReport
 {
     private static readonly JsonSerializerOptions s_options = new(JsonSerializerDefaults.Web)
@@ -13,7 +21,13 @@ internal static class JsonReport
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    public static void Write(TextWriter output, ScanSummary summary, IEnumerable<string> engineNames, int signatureCount)
+    public static void Write(
+        TextWriter output,
+        ScanSummary summary,
+        IEnumerable<string> engineNames,
+        IEnumerable<(string Engine, string Reason)> disabledEngines,
+        int signatureCount,
+        IReadOnlyDictionary<string, ThreatOutcome> outcomes)
     {
         var document = new JsonScanReport(
             SchemaVersion: 1,
@@ -21,18 +35,25 @@ internal static class JsonReport
             DurationMs: (long)summary.Duration.TotalMilliseconds,
             Cancelled: summary.WasCancelled,
             Engines: [.. engineNames],
+            DisabledEngines: [.. disabledEngines.Select(d => new JsonDisabledEngine(d.Engine, d.Reason))],
             HashSignatureCount: signatureCount,
             FilesScanned: summary.FilesScanned,
             FilesSkipped: summary.FilesSkipped,
             BytesScanned: summary.BytesScanned,
             EngineErrors: summary.EngineErrors,
-            Threats: [.. summary.Threats.Select(t => new JsonThreat(
-                t.Path,
-                t.Sha256?.ToString(),
-                t.Verdict.ToString(),
-                t.ThreatName,
-                t.MaxSeverity.ToString(),
-                t.PrimaryDetection?.EngineName))],
+            Threats: [.. summary.Threats.Select(t =>
+            {
+                ThreatOutcome outcome = outcomes.GetValueOrDefault(t.Path) ?? new ThreatOutcome(ThreatAction.Reported);
+                return new JsonThreat(
+                    t.Path,
+                    t.Sha256?.ToString(),
+                    t.Verdict.ToString(),
+                    t.ThreatName,
+                    t.MaxSeverity.ToString(),
+                    t.PrimaryDetection?.EngineName,
+                    outcome.Action,
+                    outcome.Detail);
+            })],
             TotalIssues: summary.TotalIssues,
             Issues: [.. summary.Issues.Select(i => new JsonIssue(i.Path, i.Message))]);
 
@@ -45,6 +66,7 @@ internal static class JsonReport
         long DurationMs,
         bool Cancelled,
         IReadOnlyList<string> Engines,
+        IReadOnlyList<JsonDisabledEngine> DisabledEngines,
         int HashSignatureCount,
         long FilesScanned,
         long FilesSkipped,
@@ -54,7 +76,17 @@ internal static class JsonReport
         long TotalIssues,
         IReadOnlyList<JsonIssue> Issues);
 
-    internal sealed record JsonThreat(string Path, string? Sha256, string Verdict, string? ThreatName, string Severity, string? Engine);
+    internal sealed record JsonDisabledEngine(string Engine, string Reason);
+
+    internal sealed record JsonThreat(
+        string Path,
+        string? Sha256,
+        string Verdict,
+        string? ThreatName,
+        string Severity,
+        string? Engine,
+        ThreatAction Action,
+        string? ActionDetail);
 
     internal sealed record JsonIssue(string Path, string Message);
 }

@@ -1,5 +1,7 @@
 using System.Globalization;
 using Kalkan.Core.Detection;
+using Kalkan.Storage.History;
+using Kalkan.Storage.Quarantine;
 
 namespace Kalkan.Cli.Output;
 
@@ -50,6 +52,24 @@ internal static class DisplayFormat
         Core.Detection.Verdict.Error => "Hata",
         _ => verdict.ToString(),
     };
+
+    public static string Action(ThreatOutcome outcome) => outcome.Action switch
+    {
+        ThreatAction.Quarantined => $"Karantinaya alındı (kimlik {outcome.Detail})",
+        ThreatAction.QuarantineFailed => $"Karantinaya ALINAMADI: {outcome.Detail}",
+        _ => outcome.Detail is null ? "Yalnızca raporlandı" : $"Yalnızca raporlandı ({outcome.Detail})",
+    };
+
+    public static string QuarantineStatus(QuarantineStatus status) => status switch
+    {
+        Storage.Quarantine.QuarantineStatus.Active => "Karantinada",
+        Storage.Quarantine.QuarantineStatus.Restored => "Geri yüklendi",
+        Storage.Quarantine.QuarantineStatus.Deleted => "Silindi",
+        _ => status.ToString(),
+    };
+
+    public static string Timestamp(DateTimeOffset value)
+        => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Culture);
 
     /// <summary>Uzun bir yolu ortasından kısaltır: "C:\Users\...\dosya.exe".</summary>
     public static string ShortenPath(string path, int maxLength)

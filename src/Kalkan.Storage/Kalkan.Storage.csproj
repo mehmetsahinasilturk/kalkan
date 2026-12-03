@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Kalkan.Storage</RootNamespace>
+    <Description>Kalkan kalıcı veri katmanı: SQLite veritabanı (hash imzaları, tarama geçmişi, karantina dizini) ve şifreli karantina kasası.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

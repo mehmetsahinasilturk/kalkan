@@ -3,10 +3,23 @@
   <PropertyGroup>
     <RootNamespace>Kalkan.Engines</RootNamespace>
     <Description>Kalkan tarama motorları: Hash (1. Aşama), ClamAV ve YARA (2. Aşama), Sezgisel (4. Aşama).</Description>
+    <!-- YARA-X C API'si işaretçilerle çağrılır (LibraryImport + işlev işaretçisi geri çağrıları). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    YARA-X yerel kitaplığı (BSD-3-Clause). Depoda tutulmaz; build/Get-NativeDeps.ps1 resmi sürümü HTTPS ile indirir
+    ve SHA-256 özetini doğrular. Dosya yoksa derleme yine başarılı olur, YARA motoru çalışma anında devre dışı kalır.
+  -->
+  <PropertyGroup>
+    <KalkanYaraXDll>$(MSBuildThisFileDirectory)..\..\native\yara-x\yara_x_capi.dll</KalkanYaraXDll>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(KalkanYaraXDll)')">
+    <None Include="$(KalkanYaraXDll)" Link="yara_x_capi.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

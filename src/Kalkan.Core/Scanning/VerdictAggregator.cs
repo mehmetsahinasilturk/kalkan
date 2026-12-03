@@ -9,7 +9,8 @@ namespace Kalkan.Core.Scanning;
 /// <list type="number">
 /// <item>Herhangi bir motor kesin tespit bildirdiyse: <see cref="Verdict.Malicious"/>.</item>
 /// <item>Sezgisel puanların toplamı eşiğe ulaştıysa: <see cref="Verdict.Suspicious"/>.</item>
-/// <item>Bütün motorlar hata verdiyse: <see cref="Verdict.Error"/> (dosyanın durumu bilinmiyor).</item>
+/// <item>Hiçbir motor taramayı tamamlamadıysa ve en az biri hata verdiyse: <see cref="Verdict.Error"/> (dosyanın durumu bilinmiyor).
+/// Kapsam dışı (<see cref="EngineResultKind.NotScanned"/>) sonuçlar ne başarı ne hata sayılır.</item>
 /// <item>Aksi halde: <see cref="Verdict.Clean"/>.</item>
 /// </list>
 /// 4. Aşamada güven katmanı (Authenticode) bu sınıfa puan düzeltmesi olarak eklenecek.
@@ -27,7 +28,8 @@ public static class VerdictAggregator
         }
 
         int score = 0;
-        bool allFailed = true;
+        bool anyCompleted = false;
+        bool anyFailed = false;
 
         foreach (EngineFinding finding in findings)
         {
@@ -37,12 +39,16 @@ public static class VerdictAggregator
                     return Verdict.Malicious;
                 case EngineResultKind.Suspicious:
                     score += finding.Result.Score;
-                    allFailed = false;
+                    anyCompleted = true;
                     break;
                 case EngineResultKind.Clean:
-                    allFailed = false;
+                    anyCompleted = true;
                     break;
                 case EngineResultKind.Failed:
+                    anyFailed = true;
+                    break;
+                case EngineResultKind.NotScanned:
+                    // Kapsam dışı: ne başarı ne hata sayılır.
                     break;
             }
         }
@@ -52,6 +58,7 @@ public static class VerdictAggregator
             return Verdict.Suspicious;
         }
 
-        return allFailed ? Verdict.Error : Verdict.Clean;
+        // Hiçbir motor işini bitiremediyse ve en az biri hata verdiyse dosyanın durumu bilinmiyor.
+        return !anyCompleted && anyFailed ? Verdict.Error : Verdict.Clean;
     }
 }

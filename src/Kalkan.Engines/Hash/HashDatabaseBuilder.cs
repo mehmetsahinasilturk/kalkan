@@ -72,9 +72,25 @@ public sealed class HashDatabaseBuilder
     /// <param name="source">Kaynak etiketi.</param>
     /// <param name="defaultSeverity">Satırda seviye yoksa kullanılacak seviye.</param>
     public HashImportResult ImportLines(IEnumerable<string> lines, string source, Severity defaultSeverity = Severity.High)
+        => ReadLines(lines, source, defaultSeverity, Add);
+
+    /// <summary>
+    /// Liste satırlarını ayrıştırır ve her geçerli imzayı <paramref name="sink"/>'e verir.
+    /// Bellek içi oluşturucu ve SQLite deposu aynı ayrıştırıcıyı kullanır; biçim tek yerde tanımlıdır.
+    /// </summary>
+    /// <param name="lines">Liste satırları.</param>
+    /// <param name="source">Kaynak etiketi.</param>
+    /// <param name="defaultSeverity">Satırda seviye yoksa kullanılacak seviye.</param>
+    /// <param name="sink">İmzayı kaydeder; yeni eklendiyse <c>true</c>, zaten varsa <c>false</c> döner.</param>
+    public static HashImportResult ReadLines(
+        IEnumerable<string> lines,
+        string source,
+        Severity defaultSeverity,
+        Func<HashSignature, bool> sink)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentException.ThrowIfNullOrEmpty(source);
+        ArgumentNullException.ThrowIfNull(sink);
 
         int added = 0, duplicates = 0, invalid = 0, lineNumber = 0;
         var samples = new List<string>();
@@ -99,7 +115,7 @@ public sealed class HashDatabaseBuilder
                 continue;
             }
 
-            if (Add(signature))
+            if (sink(signature))
             {
                 added++;
             }

@@ -18,6 +18,9 @@ internal static class KalkanCli
         {
             ScanCommand.Create(context),
             HashCommand.Create(context),
+            QuarantineCommand.Create(context),
+            HistoryCommand.Create(context),
+            EnginesCommand.Create(context),
             DbCommand.Create(context),
             TestFileCommand.Create(context),
         };

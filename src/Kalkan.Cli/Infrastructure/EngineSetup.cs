@@ -1,0 +1,170 @@
+using Kalkan.Cli.Output;
+using Kalkan.Core.Engines;
+using Kalkan.Engines.ClamAV;
+using Kalkan.Engines.Hash;
+using Kalkan.Engines.Yara;
+using Kalkan.Storage;
+using Kalkan.Storage.Signatures;
+
+namespace Kalkan.Cli.Infrastructure;
+
+/// <summary>Hangi motorların hangi ayarlarla kurulacağı.</summary>
+/// <param name="UseClamAv">ClamAV motoru denensin mi.</param>
+/// <param name="UseYara">YARA motoru denensin mi.</param>
+/// <param name="ClamdEndpoint">clamd adresi; <c>null</c> ise <c>KALKAN_CLAMD</c> veya varsayılan 127.0.0.1:3310.</param>
+/// <param name="ExtraHashLists">Yalnızca bu tarama için yüklenecek hash listeleri.</param>
+/// <param name="ExtraRuleFiles">Yalnızca bu tarama için yüklenecek YARA kural dosyaları.</param>
+internal sealed record EngineSelection(
+    bool UseClamAv = true,
+    bool UseYara = true,
+    string? ClamdEndpoint = null,
+    IReadOnlyList<string>? ExtraHashLists = null,
+    IReadOnlyList<string>? ExtraRuleFiles = null);
+
+/// <summary>
+/// CLI'nin kullandığı motorları kurar ve ömürlerini yönetir.
+/// </summary>
+/// <remarks>
+/// Hash motoru her zaman vardır: yerleşik imzalar → SQLite imzaları → komut satırı listeleri (ilk eşleşme kazanır).
+/// ClamAV ve YARA isteğe bağlıdır; ulaşılamazlarsa orkestratör onları devre dışı bırakır ve tarama sürer.
+/// </remarks>
+internal sealed class EngineSetup : IDisposable
+{
+    /// <summary>clamd adresini veren ortam değişkeni.</summary>
+    public const string ClamdVariable = "KALKAN_CLAMD";
+
+    private readonly SqliteHashDatabase _sqliteHashes;
+
+    private EngineSetup(
+        IReadOnlyList<IScanEngine> engines,
+        SqliteHashDatabase sqliteHashes,
+        int hashSignatureCount,
+        ClamAvEngine? clamAv,
+        YaraEngine? yara,
+        IReadOnlyList<string> warnings)
+    {
+        Engines = engines;
+        _sqliteHashes = sqliteHashes;
+        HashSignatureCount = hashSignatureCount;
+        ClamAv = clamAv;
+        Yara = yara;
+        Warnings = warnings;
+    }
+
+    /// <summary>Kurulan motorlar (henüz başlatılmamış).</summary>
+    public IReadOnlyList<IScanEngine> Engines { get; }
+
+    /// <summary>Toplam hash imzası sayısı.</summary>
+    public int HashSignatureCount { get; }
+
+    /// <summary>ClamAV motoru (seçildiyse).</summary>
+    public ClamAvEngine? ClamAv { get; }
+
+    /// <summary>YARA motoru (seçildiyse).</summary>
+    public YaraEngine? Yara { get; }
+
+    /// <summary>Kurulum sırasında oluşan, taramayı durdurmayan sorunlar (okunamayan liste vb.).</summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>Motorları kurar.</summary>
+    /// <exception cref="ArgumentException">clamd adresi geçersiz veya loopback değilse.</exception>
+    public static EngineSetup Create(CliContext context, KalkanDatabase database, EngineSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(selection);
+
+        var warnings = new List<string>();
+
+        // ClamAV ayarı önce doğrulanır: hatalı adres başka kaynak açılmadan reddedilsin.
+        ClamAvEngine? clamAv = null;
+        if (selection.UseClamAv)
+        {
+            string? endpoint = selection.ClamdEndpoint ?? context.GetEnvironmentVariable(ClamdVariable);
+            ClamdOptions options = string.IsNullOrWhiteSpace(endpoint) ? new ClamdOptions() : ClamdOptions.Parse(endpoint);
+            clamAv = new ClamAvEngine(new ClamdClient(options));
+        }
+
+        // Hash: yerleşik → kalıcı (SQLite) → bu taramaya özel listeler.
+        var sqliteHashes = new SqliteHashDatabase(database);
+        var hashSources = new List<IHashDatabase> { new HashDatabaseBuilder().AddBuiltIns().Build(), sqliteHashes };
+        if (selection.ExtraHashLists is { Count: > 0 } lists)
+        {
+            var extra = new HashDatabaseBuilder();
+            foreach (string list in lists)
+            {
+                try
+                {
+                    HashImportResult result = extra.ImportLines(File.ReadLines(list), "cli:" + Path.GetFileName(list));
+                    if (result.Invalid > 0)
+                    {
+                        warnings.Add($"{list} içinde {result.Invalid} geçersiz satır atlandı (ilk: {result.InvalidSamples[0]}).");
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"Hash listesi okunamadı: {list}: {ex.Message}");
+                }
+            }
+
+            hashSources.Add(extra.Build());
+        }
+
+        var hashDatabase = new CompositeHashDatabase(hashSources);
+        var engines = new List<IScanEngine> { new HashEngine(hashDatabase) };
+        if (clamAv is not null)
+        {
+            engines.Add(clamAv);
+        }
+
+        YaraEngine? yara = null;
+        if (selection.UseYara)
+        {
+            yara = new YaraEngine(LoadYaraSources(context.Paths, selection.ExtraRuleFiles ?? [], warnings));
+            engines.Add(yara);
+        }
+
+        return new EngineSetup(engines, sqliteHashes, hashDatabase.Count, clamAv, yara, warnings);
+    }
+
+    /// <summary>Raporlarda gösterilecek motor açıklamaları (ör. "YARA (12 kural)").</summary>
+    public IReadOnlyList<string> Describe(IEnumerable<IScanEngine> activeEngines)
+        => [.. activeEngines.Select(engine => engine switch
+        {
+            HashEngine => $"Hash ({DisplayFormat.Number(HashSignatureCount)} imza)",
+            ClamAvEngine c => $"ClamAV ({c.Version ?? "?"})",
+            YaraEngine y => $"YARA ({DisplayFormat.Number(y.RuleCount)} kural)",
+            _ => engine.Name,
+        })];
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        Yara?.Dispose();
+        _sqliteHashes.Dispose();
+    }
+
+    private static List<YaraRuleSource> LoadYaraSources(AppPaths paths, IReadOnlyList<string> extraFiles, List<string> warnings)
+    {
+        var sources = new List<YaraRuleSource>(BuiltInYaraRules.All);
+        IEnumerable<string> stored = Directory.Exists(paths.YaraRulesDirectory)
+            ? Directory.EnumerateFiles(paths.YaraRulesDirectory, "*.*")
+                .Where(f => f.EndsWith(".yar", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".yara", StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.OrdinalIgnoreCase)
+            : [];
+
+        foreach (string file in stored.Concat(extraFiles))
+        {
+            try
+            {
+                sources.Add(YaraRuleSource.FromFile(file));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                warnings.Add($"YARA kural dosyası okunamadı: {file}: {ex.Message}");
+            }
+        }
+
+        return sources;
+    }
+}

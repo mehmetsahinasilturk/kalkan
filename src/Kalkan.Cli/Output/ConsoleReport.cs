@@ -1,5 +1,5 @@
-using Kalkan.Core.Engines;
 using Kalkan.Core.Scanning;
+using Kalkan.Storage.History;
 
 namespace Kalkan.Cli.Output;
 
@@ -12,8 +12,9 @@ internal static class ConsoleReport
     public static void Write(
         TextWriter output,
         ScanSummary summary,
-        IReadOnlyList<IScanEngine> engines,
-        int signatureCount,
+        IReadOnlyList<string> engineDescriptions,
+        IReadOnlyDictionary<string, ThreatOutcome> outcomes,
+        bool quarantineRequested,
         bool showAllIssues,
         bool useColor)
     {
@@ -24,7 +25,7 @@ internal static class ConsoleReport
         output.WriteLine($"Atlanan dosya   : {DisplayFormat.Number(summary.FilesSkipped)}");
         output.WriteLine($"Taranan veri    : {DisplayFormat.Bytes(summary.BytesScanned)}");
         output.WriteLine($"Süre            : {DisplayFormat.Duration(summary.Duration)}");
-        output.WriteLine($"Motorlar        : {string.Join(", ", engines.Select(e => e.Name))} ({DisplayFormat.Number(signatureCount)} hash imzası)");
+        output.WriteLine($"Motorlar        : {string.Join(", ", engineDescriptions)}");
         if (summary.EngineErrors > 0)
         {
             output.WriteLine($"Motor hataları  : {DisplayFormat.Number(summary.EngineErrors)}");
@@ -58,10 +59,19 @@ internal static class ConsoleReport
                 output.WriteLine($"    Yol     : {threat.Path}");
                 output.WriteLine($"    SHA-256 : {threat.Sha256}");
                 output.WriteLine($"    Motor   : {threat.PrimaryDetection?.EngineName ?? "-"}");
+                ThreatOutcome outcome = outcomes.GetValueOrDefault(threat.Path) ?? new ThreatOutcome(ThreatAction.Reported);
+                output.WriteLine($"    İşlem   : {DisplayFormat.Action(outcome)}");
             }
 
             output.WriteLine();
-            output.WriteLine("Not: Bu sürümde dosyalar taşınmaz veya silinmez, yalnızca raporlanır. Karantina 2. Aşamada gelecek.");
+            if (!quarantineRequested)
+            {
+                output.WriteLine("Dosyalar yerinde bırakıldı. Karantinaya almak için taramayı --quarantine ile tekrarlayın.");
+            }
+            else if (outcomes.Values.Any(o => o.Action == ThreatAction.Quarantined))
+            {
+                output.WriteLine("Karantinadaki dosyalar: kalkan quarantine list  |  geri yükleme: kalkan quarantine restore <kimlik>");
+            }
         }
 
         if (summary.TotalIssues > 0)

@@ -2,10 +2,13 @@ using System.CommandLine;
 using Kalkan.Cli.Infrastructure;
 using Kalkan.Cli.Output;
 using Kalkan.Engines.Hash;
+using Kalkan.Storage;
+using Kalkan.Storage.Signatures;
+using Microsoft.Data.Sqlite;
 
 namespace Kalkan.Cli.Commands;
 
-/// <summary><c>kalkan db</c>: hash imza veritabanını yönetir.</summary>
+/// <summary><c>kalkan db</c>: kalıcı hash imza veritabanını (SQLite) yönetir.</summary>
 internal static class DbCommand
 {
     public static Command Create(CliContext context)
@@ -14,34 +17,39 @@ internal static class DbCommand
         info.SetAction((_, _) => InfoAsync(context));
 
         var file = new Argument<string>("dosya") { Description = "İçe aktarılacak hash listesi (satır başına: sha256[;ad[;seviye]])." };
-        var force = new Option<bool>("--force") { Description = "Aynı adlı mevcut listenin üzerine yaz." };
-        var import = new Command("import", "Bir hash listesini doğrulayıp imza klasörüne ekler.") { file, force };
-        import.SetAction((parseResult, _) => ImportAsync(context, parseResult.GetValue(file)!, parseResult.GetValue(force)));
+        var import = new Command("import", "Bir hash listesini doğrulayıp veritabanına ekler.") { file };
+        import.SetAction((parseResult, _) => ImportAsync(context, parseResult.GetValue(file)!));
 
-        return new Command("db", "Hash imza veritabanı işlemleri.") { info, import };
+        var source = new Argument<string>("kaynak") { Description = "Silinecek kaynak etiketi (db info çıktısındaki ad, ör. user:liste.txt)." };
+        var remove = new Command("remove", "Bir kaynağa ait tüm hash imzalarını veritabanından çıkarır.") { source };
+        remove.SetAction((parseResult, _) => RemoveAsync(context, parseResult.GetValue(source)!));
+
+        return new Command("db", "Hash imza veritabanı işlemleri.") { info, import, remove };
     }
 
     internal static async Task<int> InfoAsync(CliContext context)
     {
-        SignatureLoadResult load = SignatureLoader.Load(context.Paths, []);
-
-        await context.Out.WriteLineAsync($"İmza klasörü : {context.Paths.SignaturesDirectory}");
-        await context.Out.WriteLineAsync($"Toplam imza  : {DisplayFormat.Number(load.Database.Count)}");
-        foreach ((string source, int count) in load.Database.CountBySource().OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        if (!TryOpen(context, out KalkanDatabase? database))
         {
-            await context.Out.WriteLineAsync($"  {source,-30} {DisplayFormat.Number(count),10}");
+            return ExitCodes.Error;
         }
 
-        foreach (SignatureFileLoad file in load.Files)
+        var store = new HashSignatureStore(database);
+        IReadOnlyDictionary<string, int> bySource = store.CountBySource();
+        int builtIn = BuiltInSignatures.All.Count;
+
+        await context.Out.WriteLineAsync($"Veritabanı   : {database.FilePath}");
+        await context.Out.WriteLineAsync($"Toplam imza  : {DisplayFormat.Number(builtIn + bySource.Values.Sum())}");
+        await context.Out.WriteLineAsync($"  {BuiltInSignatures.Source,-30} {DisplayFormat.Number(builtIn),10}");
+        foreach ((string name, int count) in bySource)
         {
-            string status = file.Error ?? $"{file.Result!.Added} eklendi, {file.Result.Duplicates} tekrar, {file.Result.Invalid} geçersiz";
-            await context.Out.WriteLineAsync($"  - {Path.GetFileName(file.FilePath)}: {status}");
+            await context.Out.WriteLineAsync($"  {name,-30} {DisplayFormat.Number(count),10}");
         }
 
         return ExitCodes.Clean;
     }
 
-    internal static async Task<int> ImportAsync(CliContext context, string sourcePath, bool force)
+    internal static async Task<int> ImportAsync(CliContext context, string sourcePath)
     {
         string fullSource;
         try
@@ -60,11 +68,11 @@ internal static class DbCommand
             return ExitCodes.Error;
         }
 
-        // Önce doğrula: hatalı bir dosya imza klasörüne hiç girmemeli.
-        HashImportResult result;
+        // Önce yalnızca doğrula: hiç geçerli satırı olmayan dosya veritabanına dokunmamalı.
+        HashImportResult validation;
         try
         {
-            result = new HashDatabaseBuilder().ImportFile(fullSource);
+            validation = new HashDatabaseBuilder().ImportFile(fullSource);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -72,10 +80,10 @@ internal static class DbCommand
             return ExitCodes.Error;
         }
 
-        if (result.Added == 0)
+        if (validation.Added == 0)
         {
             await context.Error.WriteLineAsync("Hata: dosyada geçerli bir SHA-256 kaydı bulunamadı.");
-            foreach (string sample in result.InvalidSamples)
+            foreach (string sample in validation.InvalidSamples)
             {
                 await context.Error.WriteLineAsync($"  {sample}");
             }
@@ -83,30 +91,66 @@ internal static class DbCommand
             return ExitCodes.Error;
         }
 
-        if (result.Invalid > 0)
+        if (validation.Invalid > 0)
         {
-            await context.Error.WriteLineAsync($"Uyarı: {result.Invalid} geçersiz satır tarama sırasında yok sayılacak:");
-            foreach (string sample in result.InvalidSamples)
+            await context.Error.WriteLineAsync($"Uyarı: {validation.Invalid} geçersiz satır atlanacak:");
+            foreach (string sample in validation.InvalidSamples)
             {
                 await context.Error.WriteLineAsync($"  {sample}");
             }
         }
 
-        Directory.CreateDirectory(context.Paths.SignaturesDirectory);
-        string destination = Path.Combine(context.Paths.SignaturesDirectory, Path.GetFileNameWithoutExtension(fullSource) + ".txt");
-
-        if (!string.Equals(destination, fullSource, StringComparison.OrdinalIgnoreCase))
+        if (!TryOpen(context, out KalkanDatabase? database))
         {
-            if (File.Exists(destination) && !force)
-            {
-                await context.Error.WriteLineAsync($"Hata: aynı adlı liste zaten var: {destination} (üzerine yazmak için --force).");
-                return ExitCodes.Error;
-            }
-
-            File.Copy(fullSource, destination, overwrite: force);
+            return ExitCodes.Error;
         }
 
-        await context.Out.WriteLineAsync($"{DisplayFormat.Number(result.Added)} imza içe aktarıldı ({result.Duplicates} tekrar) -> {destination}");
+        HashImportResult result;
+        try
+        {
+            result = new HashSignatureStore(database).ImportFile(fullSource);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            await context.Error.WriteLineAsync($"Hata: içe aktarma başarısız, veritabanı değişmedi: {ex.Message}");
+            return ExitCodes.Error;
+        }
+
+        await context.Out.WriteLineAsync(
+            $"{DisplayFormat.Number(result.Added)} imza eklendi, {DisplayFormat.Number(result.Duplicates)} zaten kayıtlıydı (kaynak: user:{Path.GetFileName(fullSource)}).");
         return ExitCodes.Clean;
+    }
+
+    internal static async Task<int> RemoveAsync(CliContext context, string source)
+    {
+        if (!TryOpen(context, out KalkanDatabase? database))
+        {
+            return ExitCodes.Error;
+        }
+
+        int removed = new HashSignatureStore(database).RemoveSource(source);
+        if (removed == 0)
+        {
+            await context.Error.WriteLineAsync($"Hata: '{source}' kaynağına ait imza yok (kaynaklar için: kalkan db info).");
+            return ExitCodes.Error;
+        }
+
+        await context.Out.WriteLineAsync($"{DisplayFormat.Number(removed)} imza silindi (kaynak: {source}).");
+        return ExitCodes.Clean;
+    }
+
+    internal static bool TryOpen(CliContext context, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out KalkanDatabase? database)
+    {
+        try
+        {
+            database = KalkanDatabase.Open(context.Paths.DatabasePath);
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or SqliteException or IOException or UnauthorizedAccessException)
+        {
+            context.Error.WriteLine($"Hata: veritabanı açılamadı: {ex.Message}");
+            database = null;
+            return false;
+        }
     }
 }

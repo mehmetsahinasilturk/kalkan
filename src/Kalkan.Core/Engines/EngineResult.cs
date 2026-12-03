@@ -16,6 +16,12 @@ public enum EngineResultKind
 
     /// <summary>Motor bu hedefi tarayamadı (hata, zaman aşımı).</summary>
     Failed = 3,
+
+    /// <summary>
+    /// Hedef bu motorun kapsamı dışında (ör. ClamAV akış sınırını aşan dosya). Hata değildir;
+    /// ama raporda "bu motorla tarandı" denmemesi için <see cref="Clean"/>'den ayrı tutulur.
+    /// </summary>
+    NotScanned = 4,
 }
 
 /// <summary>Bir motorun tek bir hedef için ürettiği sonuç.</summary>
@@ -53,6 +59,10 @@ public sealed record EngineResult(
     /// <summary>Hata sonucu oluşturur.</summary>
     public static EngineResult Failed(string message)
         => new(EngineResultKind.Failed, Message: message);
+
+    /// <summary>Kapsam dışı (taranmadı) sonucu oluşturur.</summary>
+    public static EngineResult NotScanned(string reason)
+        => new(EngineResultKind.NotScanned, Message: reason);
 }
 
 /// <summary>Bir motor adı ile o motorun sonucunu eşleştirir.</summary>
