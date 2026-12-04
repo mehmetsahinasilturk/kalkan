@@ -147,13 +147,9 @@ internal sealed class EngineSetup : IDisposable
     private static List<YaraRuleSource> LoadYaraSources(AppPaths paths, IReadOnlyList<string> extraFiles, List<string> warnings)
     {
         var sources = new List<YaraRuleSource>(BuiltInYaraRules.All);
-        IEnumerable<string> stored = Directory.Exists(paths.YaraRulesDirectory)
-            ? Directory.EnumerateFiles(paths.YaraRulesDirectory, "*.*")
-                .Where(f => f.EndsWith(".yar", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".yara", StringComparison.OrdinalIgnoreCase))
-                .Order(StringComparer.OrdinalIgnoreCase)
-            : [];
 
-        foreach (string file in stored.Concat(extraFiles))
+        // Sıra: yerleşik → güncelleyicinin yönettiği (YARA Forge) → kullanıcının kendi kuralları → bu taramaya özel.
+        foreach (string file in RuleFiles(paths.ManagedYaraDirectory).Concat(RuleFiles(paths.YaraRulesDirectory)).Concat(extraFiles))
         {
             try
             {
@@ -167,4 +163,11 @@ internal sealed class EngineSetup : IDisposable
 
         return sources;
     }
+
+    private static IEnumerable<string> RuleFiles(string directory)
+        => Directory.Exists(directory)
+            ? Directory.EnumerateFiles(directory, "*.*")
+                .Where(f => f.EndsWith(".yar", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".yara", StringComparison.OrdinalIgnoreCase))
+                .Order(StringComparer.OrdinalIgnoreCase)
+            : [];
 }

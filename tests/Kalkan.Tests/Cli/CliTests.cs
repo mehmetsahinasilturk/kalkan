@@ -22,6 +22,7 @@ public sealed class CliTests : IDisposable
 
     public void Dispose()
     {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         _home.Dispose();
         _work.Dispose();
         _out.Dispose();
@@ -29,10 +30,56 @@ public sealed class CliTests : IDisposable
     }
 
     private Task<int> RunAsync(params string[] args)
-        => KalkanCli.RunAsync(
-            args,
-            new CliContext { Out = _out, Error = _err, Paths = new AppPaths(_home.Path), IsInteractive = false },
-            TestContext.Current.CancellationToken);
+        => RunWithAsync(new CliContext { Out = _out, Error = _err, Paths = new AppPaths(_home.Path), IsInteractive = false }, args);
+
+    private static Task<int> RunWithAsync(CliContext context, params string[] args)
+        => KalkanCli.RunAsync(args, context, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Update_imports_malwarebazaar_hashes_that_scan_then_detects()
+    {
+        const string key = "cli-test-anahtar-0123456789";
+        byte[] sample = TestSamples.RandomBytes(1500, seed: 21);
+        _work.WriteFile(@"hedef\ornek.bin", sample);
+        string hash = Sha256Hash.FromBytes(SHA256.HashData(sample)).ToString();
+        string csv = $"# \"first_seen_utc\",\"sha256_hash\",\"md5_hash\",\"sha1_hash\",\"reporter\",\"file_name\",\"file_type_guess\",\"mime_type\",\"signature\"\n\"2026-12-01\",\"{hash}\",\"m\",\"s\",\"r\",\"f\",\"exe\",\"x\",\"TestAile\"\n";
+        var handler = new FakeHttpHandler().OnText(Kalkan.Updater.AbuseCh.MalwareBazaarSource.ExportUrl(key).ToString(), csv);
+        var context = new CliContext
+        {
+            Out = _out,
+            Error = _err,
+            Paths = new AppPaths(_home.Path),
+            UpdateHttpHandler = handler,
+            GetEnvironmentVariable = name => name == Kalkan.Updater.AbuseCh.AbuseChKeyStore.EnvironmentVariable ? key : null,
+        };
+
+        (await RunWithAsync(context, "update", "--source", "malwarebazaar")).ShouldBe(ExitCodes.Clean, _out.ToString() + _err);
+        _out.ToString().ShouldContain("GÜNCELLENDİ");
+        (await RunWithAsync(context, "update", "status")).ShouldBe(ExitCodes.Clean);
+        _out.ToString().ShouldContain("ortam değişkeni");
+
+        (await RunAsync("scan", Path.Combine(_work.Path, "hedef"), "--no-clamav")).ShouldBe(ExitCodes.ThreatsFound);
+        _out.ToString().ShouldContain("MalwareBazaar.TestAile");
+        handler.Requests.ShouldAllBe(u => u.Scheme == "https");
+    }
+
+    [Fact]
+    public async Task Set_key_reads_from_input_not_arguments()
+    {
+        var context = new CliContext
+        {
+            Out = _out,
+            Error = _err,
+            In = new StringReader("girdi-anahtari-0123456789abcd\n"),
+            Paths = new AppPaths(_home.Path),
+            GetEnvironmentVariable = _ => null,
+        };
+
+        (await RunWithAsync(context, "update", "set-key")).ShouldBe(ExitCodes.Clean, _err.ToString());
+        (await RunWithAsync(context, "update", "status")).ShouldBe(ExitCodes.Clean);
+        _out.ToString().ShouldContain("kayıtlı (DPAPI)");
+        (await RunWithAsync(context, "update", "remove-key")).ShouldBe(ExitCodes.Clean);
+    }
 
     [Fact]
     public async Task Scan_of_clean_folder_exits_0()

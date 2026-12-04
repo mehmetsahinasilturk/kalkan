@@ -65,6 +65,7 @@ public sealed class ClamdClient
     private static readonly byte[] s_pingCommand = "zPING\0"u8.ToArray();
     private static readonly byte[] s_versionCommand = "zVERSION\0"u8.ToArray();
     private static readonly byte[] s_instreamCommand = "zINSTREAM\0"u8.ToArray();
+    private static readonly byte[] s_reloadCommand = "zRELOAD\0"u8.ToArray();
 
     /// <summary>Doğrulanmış ayarlarla bir istemci oluşturur.</summary>
     /// <exception cref="ArgumentException">Adres loopback değilse.</exception>
@@ -82,6 +83,14 @@ public sealed class ClamdClient
     {
         string response = await SendSimpleCommandAsync(s_pingCommand, cancellationToken);
         return response == "PONG";
+    }
+
+    /// <summary>clamd'ye imza veritabanını yeniden yüklemesini söyler (güncellemeden sonra).</summary>
+    /// <returns>clamd yeniden yüklemeyi kabul ettiyse <c>true</c>.</returns>
+    public async Task<bool> ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        string response = await SendSimpleCommandAsync(s_reloadCommand, cancellationToken);
+        return response == "RELOADING";
     }
 
     /// <summary>clamd ve imza veritabanı sürümü (ör. "ClamAV 1.5.5/27840/...").</summary>

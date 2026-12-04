@@ -91,6 +91,7 @@ internal sealed class FakeClamdServer : IAsyncDisposable
                 {
                     "zPING" => "PONG",
                     "zVERSION" => "ClamAV 1.5.5/27000/Fake",
+                    "zRELOAD" => "RELOADING",
                     "zINSTREAM" => _scanResponder(await ReadStreamAsync(stream)),
                     _ => "UNKNOWN COMMAND",
                 };

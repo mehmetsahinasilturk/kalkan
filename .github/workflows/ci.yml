@@ -149,6 +149,71 @@ jobs:
           retention-days: 14
 
 
+  # Gerçek kaynaklarla güncelleme: YARA Forge (GitHub), ClamAV (freshclam/Cisco CDN) ve
+  # varsa MalwareBazaar (ABUSECH_AUTH_KEY deposu gizli değişkeni). Dış servislere bağlı olduğu için
+  # bu işin başarısızlığı ana sonucu kırmızıya çevirmez (continue-on-error), ama özeti her zaman görünür.
+  live-update:
+    name: Canlı güncelleme denemesi (dış kaynaklar)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v4
+        with:
+          path: native
+          key: native-${{ hashFiles('build/Get-NativeDeps.ps1') }}
+
+      - name: Yerel bağımlılıklar
+        run: ./build/Get-NativeDeps.ps1 -IncludeClamAV
+
+      - name: Derle
+        run: dotnet build src/Kalkan.Cli/Kalkan.Cli.csproj -c Release
+
+      - name: Gerçek kaynaklardan güncelle ve sonucu doğrula
+        env:
+          KALKAN_ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD 'src/Kalkan.Cli/bin/Release/net10.0/kalkan.exe'
+          $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-live'
+          $env:KALKAN_FRESHCLAM = Join-Path $PWD 'native/clamav/freshclam.exe'
+
+          & $kalkan update
+          $updateExit = $LASTEXITCODE
+          & $kalkan update status
+
+          # YARA Forge kuralları yüklenmiş olmalı (binlerce kural).
+          $engines = & $kalkan engines
+          $engines | Write-Host
+          $yaraLine = $engines | Select-String 'YARA \(([\d\.]+) kural\)'
+          if (-not $yaraLine) { throw 'YARA motoru satırı bulunamadı.' }
+          $ruleCount = [int]($yaraLine.Matches[0].Groups[1].Value -replace '\.', '')
+          if ($ruleCount -lt 1000) { throw "YARA Forge kuralları yüklenmemiş görünüyor ($ruleCount kural)." }
+
+          # Gerçek kurallarla zararsız test dosyası taraması hâlâ çalışmalı (yanlış pozitif yok, tespit var).
+          $dir = Join-Path $env:RUNNER_TEMP 'live-scan'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          & $kalkan testfile $dir
+          Set-Content -Path (Join-Path $dir 'temiz.txt') -Value 'merhaba dunya' -Encoding utf8
+          $json = & $kalkan scan $dir --json --no-clamav | Out-String | ConvertFrom-Json
+          $threats = @($json.threats | ForEach-Object { [IO.Path]::GetFileName($_.path) })
+          if ($threats -notcontains 'kalkan-test-signature.txt') { throw 'Zararsız test dosyası tespit edilmedi.' }
+          if ($threats -contains 'temiz.txt') { throw 'Temiz dosya YARA Forge kurallarıyla yanlış pozitif verdi.' }
+
+          if ($updateExit -ne 0) { throw "kalkan update en az bir kaynakta başarısız oldu (çıkış $updateExit); ayrıntı yukarıda." }
+          Write-Host "Canlı güncelleme başarılı: $ruleCount YARA kuralı."
+          exit 0
+
   # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
   # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.
   # Bu imza Smart App Control için geçerli DEĞİLDİR; amaç yalnızca hangi dosyaların imzalandığını sınamak.

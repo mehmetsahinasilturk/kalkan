@@ -6,7 +6,7 @@ namespace Kalkan.Storage;
 internal static class DatabaseSchema
 {
     /// <summary>Kodun beklediği şema sürümü.</summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>
     /// Sürüm 1.
@@ -71,7 +71,24 @@ internal static class DatabaseSchema
         CREATE INDEX ix_quarantine_status ON quarantine (status);
         """;
 
-    private static readonly string[] s_migrations = [Version1];
+    /// <summary>
+    /// Sürüm 2 (3. Aşama): <c>update_state</c>, her güncelleme kaynağının son durumunu tutar
+    /// (sürüm/ETag, son deneme ve son başarı zamanı, sonuç, kayıt sayısı).
+    /// </summary>
+    private const string Version2 = """
+        CREATE TABLE update_state (
+            source        TEXT    NOT NULL PRIMARY KEY,
+            version       TEXT,
+            etag          TEXT,
+            last_attempt  TEXT,
+            last_success  TEXT,
+            status        TEXT    NOT NULL,
+            message       TEXT,
+            item_count    INTEGER
+        );
+        """;
+
+    private static readonly string[] s_migrations = [Version1, Version2];
 
     /// <summary>Şemayı güncel sürüme getirir.</summary>
     /// <exception cref="InvalidOperationException">Veritabanı bu Kalkan sürümünden daha yeni bir şemaya sahipse.</exception>

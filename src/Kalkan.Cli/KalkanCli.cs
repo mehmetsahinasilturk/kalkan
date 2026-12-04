@@ -21,6 +21,7 @@ internal static class KalkanCli
             QuarantineCommand.Create(context),
             HistoryCommand.Create(context),
             EnginesCommand.Create(context),
+            UpdateCommand.Create(context),
             DbCommand.Create(context),
             TestFileCommand.Create(context),
         };

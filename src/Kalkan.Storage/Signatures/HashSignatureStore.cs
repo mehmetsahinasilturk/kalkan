@@ -94,6 +94,61 @@ public sealed class HashSignatureStore
         return result;
     }
 
+    /// <summary>
+    /// Önceden ayrıştırılmış imzaları tek işlemde ekler (güncelleyici beslemeleri için).
+    /// Var olan hash'ler korunur.
+    /// </summary>
+    /// <returns>Eklenen ve zaten kayıtlı olan imza sayıları.</returns>
+    public (int Added, int Duplicates) ImportSignatures(IEnumerable<HashSignature> signatures)
+    {
+        ArgumentNullException.ThrowIfNull(signatures);
+
+        using SqliteConnection connection = _database.OpenConnection();
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        using SqliteCommand insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = """
+            INSERT OR IGNORE INTO hash_signatures (sha256, threat_name, severity, source)
+            VALUES ($sha256, $name, $severity, $source);
+            """;
+        SqliteParameter hash = insert.Parameters.Add("$sha256", SqliteType.Blob);
+        SqliteParameter name = insert.Parameters.Add("$name", SqliteType.Text);
+        SqliteParameter severity = insert.Parameters.Add("$severity", SqliteType.Integer);
+        SqliteParameter source = insert.Parameters.Add("$source", SqliteType.Text);
+        insert.Prepare();
+
+        int added = 0, duplicates = 0;
+        foreach (HashSignature signature in signatures)
+        {
+            hash.Value = signature.Hash.ToByteArray();
+            name.Value = signature.ThreatName;
+            severity.Value = (int)signature.Severity;
+            source.Value = signature.Source;
+            if (insert.ExecuteNonQuery() == 1)
+            {
+                added++;
+            }
+            else
+            {
+                duplicates++;
+            }
+        }
+
+        transaction.Commit();
+        return (added, duplicates);
+    }
+
+    /// <summary>Bir kaynağa ait imza sayısı.</summary>
+    public int CountSource(string source)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(source);
+        using SqliteConnection connection = _database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM hash_signatures WHERE source = $source;";
+        command.Parameters.AddWithValue("$source", source);
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Bir kaynağa ait tüm imzaları siler; silinen kayıt sayısını döndürür.</summary>
     public int RemoveSource(string source)
     {

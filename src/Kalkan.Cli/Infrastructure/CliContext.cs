@@ -27,6 +27,12 @@ internal sealed class CliContext
     /// <summary>Ortam değişkenlerini okur (testlerde değiştirilebilir).</summary>
     public Func<string, string?> GetEnvironmentVariable { get; init; } = Environment.GetEnvironmentVariable;
 
+    /// <summary>Güncelleyicinin HTTP işleyicisi; <c>null</c> ise gerçek ağ (testlerde sahte sunucu verilir).</summary>
+    public HttpMessageHandler? UpdateHttpHandler { get; init; }
+
+    /// <summary>Dış süreç çalıştırıcı (freshclam); <c>null</c> ise gerçek süreç.</summary>
+    public Updater.ClamAV.IProcessRunner? ProcessRunner { get; init; }
+
     /// <summary>Gerçek konsola bağlı varsayılan bağlam.</summary>
     public static CliContext CreateDefault() => new()
     {

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Kalkan.Updater</RootNamespace>
+    <Description>Kalkan imza ve kural güncelleyicisi: yalnızca HTTPS, bütünlük doğrulaması, doğrulanmadan etkinleştirmeme ve geri alma.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+    <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>
