@@ -3,8 +3,8 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 1. Aşama.** Proje iskeleti, tarama hattı, SHA-256 hash motoru, komut satırı tarayıcısı ve EICAR tespiti hazır.
-> Bu sürüm dosyaları **taşımaz ve silmez, yalnızca raporlar**. Karantina 2. Aşamada gelecek.
+> **Durum: 2. Aşama.** Üç motor (SHA-256 hash, ClamAV, YARA-X), şifreli karantina, SQLite veritabanı ve tarama geçmişi hazır.
+> Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
 
@@ -14,11 +14,19 @@ Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windo
 |---|---|
 | İşletim sistemi | Windows 10/11 x64 |
 | SDK | .NET 10 SDK (10.0.100 veya üstü; `global.json` sabitler) |
+| YARA motoru | `yara_x_capi.dll` (YARA-X 1.25.0, aşağıdaki betikle indirilir) |
+| ClamAV motoru (isteğe bağlı) | Çalışan bir `clamd` (127.0.0.1:3310) |
 | İsteğe bağlı | Git |
 
 ```powershell
 winget install Microsoft.DotNet.SDK.10
+# YARA-X kitaplığını resmi sürümden indir (HTTPS + sabitlenmiş SHA-256 doğrulaması):
+./build/Get-NativeDeps.ps1
+# ClamAV'ı da indirmek için (yaklaşık 225 MB):
+./build/Get-NativeDeps.ps1 -IncludeClamAV
 ```
+
+`yara_x_capi.dll` yoksa veya `clamd` çalışmıyorsa ilgili motor devre dışı kalır, tarama diğer motorlarla sürer ve durum raporda belirtilir.
 
 ### ⚠️ Akıllı Uygulama Denetimi (Smart App Control)
 
@@ -55,25 +63,44 @@ dotnet run --project src/Kalkan.Cli -- scan "$env:USERPROFILE\Downloads"
 dotnet run --project src/Kalkan.Cli -- testfile $env:TEMP
 dotnet run --project src/Kalkan.Cli -- scan "$env:TEMP\kalkan-test-signature.txt"
 
+# Zararlıları şifreli karantinaya taşı (şüpheliler yalnızca raporlanır)
+dotnet run --project src/Kalkan.Cli -- scan "$env:USERPROFILE\Downloads" --quarantine
+
+# Karantina: listele, geri yükle, kalıcı sil (son ikisi açık onay ister)
+dotnet run --project src/Kalkan.Cli -- quarantine list
+dotnet run --project src/Kalkan.Cli -- quarantine restore 1a2b3c4d
+dotnet run --project src/Kalkan.Cli -- quarantine delete 1a2b3c4d
+
+# Tarama geçmişi ve motor durumu
+dotnet run --project src/Kalkan.Cli -- history
+dotnet run --project src/Kalkan.Cli -- engines
+
 # Betikler için JSON çıktı
 dotnet run --project src/Kalkan.Cli -- scan C:\Projeler --json > rapor.json
 
-# Kendi hash listeni ekle
+# Kendi hash listeni kalıcı veritabanına ekle / çıkar
 dotnet run --project src/Kalkan.Cli -- db import .\listem.txt
 dotnet run --project src/Kalkan.Cli -- db info
+dotnet run --project src/Kalkan.Cli -- db remove user:listem.txt
 
 # Bir dosyanın SHA-256'sı
 dotnet run --project src/Kalkan.Cli -- hash .\supheli.exe
 ```
+
+Kendi YARA kurallarını `%LOCALAPPDATA%\Kalkan\rules\yara\*.yar` altına koyabilirsin. Her dosya ayrı ad alanında derlenir; hatalı bir dosya yalnızca kendisini düşürür. Kural meta verileri: `score` (0-100; 70 altı yalnızca şüphe puanı ekler), `severity` (low/medium/high/critical) ve `threat_name`.
 
 ### `scan` seçenekleri
 
 | Seçenek | Açıklama | Varsayılan |
 |---|---|---|
 | `--json` | Makine tarafından okunabilir çıktı | kapalı |
+| `-q, --quarantine` | Zararlıları karantinaya taşı. Şüpheliler ve `C:\Windows` altı taşınmaz | kapalı |
+| `--no-clamav`, `--no-yara` | İlgili motoru kullanma | |
+| `--clamd ADRES` | clamd adresi; **yalnızca bu bilgisayar** (127.0.0.1, ::1, localhost) kabul edilir | `127.0.0.1:3310` veya `KALKAN_CLAMD` |
+| `--rules DOSYA` | Yalnızca bu tarama için ek YARA kural dosyası (tekrarlanabilir) | |
 | `-t, --threads N` | Paralel taranan dosya sayısı (1-64) | çekirdek/2, 2 ile 8 arası |
 | `--max-size MB` | Daha büyük dosyaları atla (0 = sınırsız) | 512 |
-| `--hashdb DOSYA` | Ek hash listesi (tekrarlanabilir) | |
+| `--hashdb DOSYA` | Yalnızca bu tarama için ek hash listesi (tekrarlanabilir) | |
 | `-x, --exclude YOL` | Klasör/dosya istisnası (tekrarlanabilir) | |
 | `--exclude-ext UZANTI` | Uzantı istisnası, ör. `.iso` (tekrarlanabilir) | |
 | `--follow-links` | Junction/sembolik bağlantılara gir (döngü korumalı) | kapalı |
@@ -105,7 +132,9 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855;Win.Trojan.Orne
 
 `%LOCALAPPDATA%\Kalkan` (`KALKAN_HOME` ortam değişkeniyle değiştirilebilir):
 
-- `signatures\*.txt`: içe aktarılan hash listeleri
+- `kalkan.db`: SQLite veritabanı (kalıcı hash imzaları, tarama geçmişi, karantina dizini)
+- `quarantine\*.kq`: şifreli karantina dosyaları (AES-256-CTR; çalıştırılamaz, açılamaz)
+- `rules\yara\*.yar`: kullanıcı YARA kuralları
 - `logs\kalkan-cli-YYYYMMDD.log`: günlükler. Günlük döner, 10 MB'ta bölünür, 14 dosya saklanır.
 
 5. Aşamada (Windows Service) bu veriler ACL ile korunan `%ProgramData%\Kalkan` altına taşınacak.
@@ -131,17 +160,25 @@ flowchart TB
 
     subgraph Eng["Kalkan.Engines (IScanEngine)"]
         H["HashEngine ✅"]
-        Y["YaraEngine (2. Aşama)"]
-        C["ClamAvEngine (2. Aşama)"]
+        Y["YaraEngine ✅ (YARA-X P/Invoke)"]
+        C["ClamAvEngine ✅"]
         HE["HeuristicEngine (4. Aşama)"]
+    end
+
+    subgraph Sto["Kalkan.Storage ✅"]
+        DB[("kalkan.db (SQLite)")]
+        Q["QuarantineVault (AES-256-CTR)"]
     end
 
     UI <-->|"Named Pipe + ACL"| Svc
     CLI --> ORCH
+    CLI --> Q
     RT --> ORCH
     SCH --> ORCH
     ORCH --> H & Y & C & HE
-    C <-->|"TCP 127.0.0.1"| CLAMD["clamd.exe (ayrı süreç, GPL)"]
+    H --> DB
+    Q --> DB
+    C <-->|"TCP yalnızca 127.0.0.1"| CLAMD["clamd.exe (ayrı süreç, GPL)"]
 ```
 
 ### Projeler
@@ -149,10 +186,10 @@ flowchart TB
 | Proje | Sorumluluk | Durum |
 |---|---|---|
 | `Kalkan.Core` | Modeller, `IScanEngine`, dosya gezgini, hash, orkestratör | ✅ |
-| `Kalkan.Engines` | Tarama motorları | ✅ Hash |
+| `Kalkan.Engines` | Tarama motorları | ✅ Hash, ClamAV, YARA |
+| `Kalkan.Storage` | SQLite (hash imzaları, geçmiş, karantina dizini), şifreli karantina kasası | ✅ |
 | `Kalkan.Cli` | Komut satırı (`kalkan.exe`) | ✅ |
 | `Kalkan.Tests` | Birim ve entegrasyon testleri (xUnit v3 + Shouldly) | ✅ |
-| `Kalkan.Storage` | SQLite: hash DB, karantina, geçmiş | 2. Aşama |
 | `Kalkan.Updater` | İmza ve uygulama güncellemeleri | 3. Aşama |
 | `Kalkan.Service` | Windows Service | 5. Aşama |
 | `Kalkan.UI` | WPF arayüz | 6. Aşama |
@@ -169,10 +206,12 @@ kök yollar
                  ├─ dosyayı paylaşımlı aç (kullanıcıyı kilitleme)
                  ├─ boyut sınırı
                  ├─ SHA-256: bir kez hesaplanır, tüm motorlarla paylaşılır
-                 ├─ motorlar: ucuzdan pahalıya (Hash → YARA → ClamAV → Sezgisel)
+                 ├─ motorlar: ucuzdan pahalıya (Hash → ClamAV / YARA → Sezgisel)
                  │    • kesin tespitte kalan motorlar atlanır
                  │    • motor başına zaman aşımı, istisna yalıtımı
+                 │    • kapsam dışı (ör. sınırı aşan boyut) "taranmadı" olarak ayrı tutulur
                  └─ VerdictAggregator → Temiz / Şüpheli / Zararlı / Atlandı / Hata
+       └─ (--quarantine) yalnızca Zararlı → QuarantineVault → tarama geçmişi (SQLite)
 ```
 
 Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
@@ -181,8 +220,11 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ## Testler
 
-- **Toplam 76 test**: birim testleri, orkestratör için sahte motorlu davranış testleri, gerçek dosyalarla entegrasyon testleri ve süreç içi CLI uçtan uca testleri.
+- **Birim testleri, sahte motorlu orkestratör testleri, gerçek dosyalarla entegrasyon testleri ve süreç içi CLI uçtan uca testleri.**
 - **Gerçek zararlı yazılım kullanılmaz.**
+- **ClamAV:** protokol, parçalama, zaman aşımı ve hata yolları sahte bir clamd sunucusuyla sınanır. Gerçek clamd testleri `KALKAN_CLAMD` tanımlıysa çalışır. CI, resmi ClamAV paketini yalnızca iki test imzası (EICAR ve zararsız test dosyası) içeren bir veritabanıyla başlatır; gerçek imza veritabanı indirilmez.
+- **YARA:** `yara_x_capi.dll` yoksa yerelde atlanır; CI'da `KALKAN_REQUIRE_NATIVE=1` ile zorunludur. EICAR kuralı çalışma anında onaltılık dizge olarak üretilir.
+- **Karantina:** NIST AES-CTR test vektörü; kilitli, silinemeyen, taramadan sonra değişmiş ve bozulmuş kasa dosyası gibi hata yollarında dosyanın kaybolmadığı ayrı ayrı sınanır.
 - **EICAR yalnızca bellekte:** EICAR dizgesi test kaynağında parçalı durur, çalışma anında birleştirilir ve diske yazılmadan taranır. Bu yüzden Defender test DLL'ini işaretlemez.
 - **Disk üzerinde EICAR (isteğe bağlı):** Defender'da yalnızca bir klasöre istisna tanımlayıp ortam değişkenini ayarlarsan bu test de çalışır:
 
@@ -196,20 +238,19 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (1. Aşama)
+## Bilinen sınırlamalar (2. Aşama)
 
-**Yalnızca hash motoru var.** Tek bir bayt değişikliği eşleşmeyi bozar:
-- Yeniden paketlenmiş zararlıları yakalayamaz.
-- Sonunda boşluk olan EICAR varyantını yakalayamaz (bu durum bir testle belgelendi).
-- ClamAV ve YARA 2. Aşamada gelecek.
+**Hazır imza ve kural beslemesi yok.** Motorlar hazır ama içleri neredeyse boş: yalnızca yerleşik test imzaları/kuralları ve kullanıcının eklediği listeler var. ClamAV'ın gerçek imzaları (freshclam), YARA Forge kuralları ve abuse.ch hash beslemeleri 3. Aşamadaki güncelleyiciyle gelecek. Şu an gerçek zararlı yakalama oranı düşüktür.
 
-**İşlem yapmaz.** Tespit edilen dosyalar taşınmaz veya silinmez; karantina 2. Aşamada.
+**ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; servis (5. Aşama) yönetecek.
 
-**Hazır imza beslemesi yok.** İmza veritabanında yalnızca yerleşik test imzaları ve kullanıcının içe aktardığı listeler var. abuse.ch beslemeleri 3. Aşamada.
+**Karantina şifrelemesi gizlilik için değil.** AES anahtarı veritabanında durur; amaç dosyayı çalıştırılamaz ve tanınamaz hale getirmek. Kasa 5. Aşamada ACL korumalı `%ProgramData%` altına taşınacak.
 
 **Diğer eksikler:**
-- Arşiv taraması yok (ZIP/RAR/7z içi). 2. Aşamada SharpCompress ile gelecek.
-- Hash önbelleği yok: her tarama tüm dosyaları yeniden okur. SQLite önbelleği 2. Aşamada.
+- Arşiv taraması yalnızca ClamAV'da var: clamd ZIP/RAR/7z içini kendisi açar. Hash ve YARA arşiv içini görmez.
+- Hash önbelleği yok: her tarama tüm dosyaları yeniden okur.
+- Microsoft imzalı dosyalar için güven katmanı (Authenticode) yok; şimdilik yalnızca `C:\Windows` altı karantinadan korunuyor (4. Aşama).
+- `yara_x_capi.dll` üçüncü taraf ve imzasız; Smart App Control açık makinede engellenebilir.
 - Gerçek zamanlı koruma, arayüz ve zamanlayıcı yok (5. ve 6. Aşamalar).
 - TOCTOU: dosya hash'lendikten sonra ve motorlar yeniden okumadan önce değişebilir. Gerçek zamanlı korumada değişiklik olayı dosyayı yeniden kuyruğa alacak.
 - Veri klasörü kullanıcıya özel ve ACL korumasız (`%LOCALAPPDATA%`). 5. Aşamada `%ProgramData%` + ACL.
@@ -225,7 +266,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 ## Yol haritası
 
 1. ✅ İskelet, hash motoru, CLI, EICAR
-2. ClamAV + YARA-X, karantina (AES-256-GCM + DPAPI), SQLite, arşiv taraması
+2. ✅ ClamAV + YARA-X, şifreli karantina, SQLite, tarama geçmişi
 3. Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
 4. Sezgisel analiz ve Authenticode/katalog güven katmanı
 5. Windows Service, gerçek zamanlı koruma, zamanlayıcı
@@ -235,4 +276,4 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ## Lisans notu
 
-Kalkan'ın kendi kodu için lisans henüz seçilmedi. ClamAV (GPLv2) 2. Aşamada **ayrı bir süreç** (`clamd`) olarak kullanılacak ve Kalkan ile yalnızca TCP üzerinden konuşacak. Bu sayede GPL'in Kalkan'ın lisansını belirlemesi engellenmiş olur (bkz. [ADR 0003](docs/adr/0003-clamav-separate-process.md)).
+Kalkan'ın kendi kodu için lisans henüz seçilmedi. ClamAV (GPLv2) **ayrı bir süreç** (`clamd`) olarak kullanılır ve Kalkan ile yalnızca TCP üzerinden konuşur; bu sayede GPL Kalkan'ın lisansını belirlemez (bkz. [ADR 0003](docs/adr/0003-clamav-separate-process.md)). Üçüncü taraf bileşenler: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

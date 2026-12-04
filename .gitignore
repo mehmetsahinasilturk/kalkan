@@ -8,4 +8,4 @@ obj/
 TestResults/
 artifacts/
 *.log
-native/
+/native/
