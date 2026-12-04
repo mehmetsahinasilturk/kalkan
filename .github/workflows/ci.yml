@@ -41,55 +41,99 @@ jobs:
         with:
           global-json-file: global.json
 
+      # YARA-X (yara_x_capi.dll) ve ClamAV resmi sürümlerinden HTTPS ile indirilir, SHA-256 sabitlenmiştir.
+      - name: Yerel bağımlılık önbelleği
+        uses: actions/cache@v4
+        with:
+          path: native
+          key: native-${{ hashFiles('build/Get-NativeDeps.ps1') }}
+
+      - name: Yerel bağımlılıkları indir ve doğrula
+        run: ./build/Get-NativeDeps.ps1 -IncludeClamAV
+
       - name: Paketleri geri yükle
         run: dotnet restore Kalkan.slnx
 
       - name: Derle (uyarılar hata sayılır)
         run: dotnet build Kalkan.slnx --no-restore -c $env:CONFIGURATION
 
+      # clamd yalnızca test imzalarıyla (EICAR + zararsız test dosyası) ve yalnızca 127.0.0.1 üzerinde açılır.
+      - name: Test clamd'sini başlat
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD "src/Kalkan.Cli/bin/$env:CONFIGURATION/net10.0/kalkan.exe"
+          $work = Join-Path $env:RUNNER_TEMP 'clamd'
+          New-Item -ItemType Directory -Force $work | Out-Null
+          $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-gen'
+          & $kalkan testfile $work
+          if ($LASTEXITCODE -ne 0) { throw "testfile başarısız: $LASTEXITCODE" }
+          $endpoint = ./build/Start-TestClamd.ps1 -ClamAvDirectory native/clamav `
+            -HarmlessTestFile (Join-Path $work 'kalkan-test-signature.txt') -WorkDirectory $work | Select-Object -Last 1
+          "KALKAN_CLAMD=$endpoint" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Birim ve entegrasyon testleri
+        env:
+          # Yerel kitaplık eksikse YARA testleri atlanmasın, başarısız olsun.
+          KALKAN_REQUIRE_NATIVE: '1'
         run: >
           dotnet test Kalkan.slnx --no-build -c $env:CONFIGURATION
           --logger "trx;LogFileName=kalkan-tests.trx"
           --logger "console;verbosity=normal"
           --results-directory TestResults
 
-      - name: CLI duman testi (zararsız test imzası)
+      - name: CLI duman testi (Hash + ClamAV + YARA + karantina)
         run: |
           $ErrorActionPreference = 'Stop'
           $kalkan = Join-Path $PWD "src/Kalkan.Cli/bin/$env:CONFIGURATION/net10.0/kalkan.exe"
           $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-home'
 
-          # 1) Temiz klasör: çıkış kodu 0 olmalı.
+          # 0) Üç motor da çalışıyor olmalı.
+          & $kalkan engines --require Hash --require ClamAV --require YARA
+          if ($LASTEXITCODE -ne 0) { throw 'Motorlardan biri çalışmıyor.' }
+
+          # 1) Temiz klasör: çıkış kodu 0.
           $clean = Join-Path $env:RUNNER_TEMP 'kalkan-clean'
           New-Item -ItemType Directory -Force $clean | Out-Null
           Set-Content -Path (Join-Path $clean 'readme.txt') -Value 'temiz dosya' -Encoding utf8
           & $kalkan scan $clean
-          if ($LASTEXITCODE -ne 0) { throw "Temiz klasör taramasında beklenen çıkış kodu 0, gelen $LASTEXITCODE" }
+          if ($LASTEXITCODE -ne 0) { throw "Temiz klasör: beklenen 0, gelen $LASTEXITCODE" }
 
-          # 2) Zararsız test dosyası: tespit edilmeli, çıkış kodu 1 olmalı.
+          # 2) Zararsız test dosyası + değiştirilmiş kopyası. Hash yalnızca ilkini, YARA ikisini de yakalar.
           $infected = Join-Path $env:RUNNER_TEMP 'kalkan-smoke'
           New-Item -ItemType Directory -Force $infected | Out-Null
           & $kalkan testfile $infected
-          if ($LASTEXITCODE -ne 0) { throw "testfile komutu başarısız: $LASTEXITCODE" }
+          $original = Join-Path $infected 'kalkan-test-signature.txt'
+          $variant = Join-Path $infected 'degistirilmis-kopya.txt'
+          Copy-Item $original $variant
+          Add-Content -Path $variant -Value 'ek satir' -Encoding ascii
 
           $json = & $kalkan scan $infected --json
           $code = $LASTEXITCODE
           $json | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'smoke-report.json') -Encoding utf8
-          if ($code -ne 1) { throw "Tehdit taramasında beklenen çıkış kodu 1, gelen $code" }
-
+          if ($code -ne 1) { throw "Tehdit taraması: beklenen 1, gelen $code" }
           $report = $json | Out-String | ConvertFrom-Json
-          $names = @($report.threats | ForEach-Object { $_.threatName })
-          if ($names -notcontains 'Kalkan.Test.HarmlessSignature') {
-            throw "Beklenen tespit bulunamadı. Gelen: $($names -join ', ')"
-          }
+          $engines = @($report.engines)
+          foreach ($e in 'Hash', 'ClamAV', 'YARA') { if ($engines -notcontains $e) { throw "Motor eksik: $e ($($engines -join ', '))" } }
+          $byFile = @{}
+          foreach ($t in $report.threats) { $byFile[[IO.Path]::GetFileName($t.path)] = $t }
+          if ($byFile['kalkan-test-signature.txt'].threatName -ne 'Kalkan.Test.HarmlessSignature') { throw 'Hash tespiti eksik.' }
+          if ($byFile['degistirilmis-kopya.txt'].engine -ne 'YARA') { throw "Değiştirilmiş kopyayı YARA yakalamadı: $($byFile['degistirilmis-kopya.txt'] | ConvertTo-Json -Compress)" }
+          if (-not (Test-Path $original)) { throw '--quarantine olmadan dosya taşınmamalıydı.' }
 
-          # 3) Dosya yerinde kalmalı: 1. Aşamada Kalkan hiçbir dosyayı taşımaz/silmez.
-          if (-not (Test-Path (Join-Path $infected 'kalkan-test-signature.txt'))) {
-            throw 'Test dosyası kaybolmuş: tarayıcı dosyaya dokunmamalıydı.'
-          }
-          Write-Host 'Duman testi başarılı: temiz=0, tehdit=1, dosya yerinde.'
-          # Son "kalkan scan" bilerek 1 döndürdü; Actions bunu adımın sonucu saymasın.
+          # 3) Karantina: taşı, listele, onaylı geri yükle, içerik birebir aynı olmalı.
+          $before = (Get-FileHash $original).Hash
+          & $kalkan scan $infected --quarantine
+          if ($LASTEXITCODE -ne 1) { throw "Karantinalı tarama: beklenen 1, gelen $LASTEXITCODE" }
+          if (Test-Path $original) { throw 'Dosya karantinaya taşınmadı.' }
+          & $kalkan quarantine list
+          $list = & $kalkan quarantine list | Select-String 'Kalkan.Test.HarmlessSignature$'
+          $id = ($list.Line.Trim() -split '\s+')[0]
+          & $kalkan quarantine restore $id --yes
+          if ($LASTEXITCODE -ne 0) { throw "Geri yükleme başarısız: $LASTEXITCODE" }
+          if ((Get-FileHash $original).Hash -ne $before) { throw 'Geri yüklenen içerik farklı.' }
+          & $kalkan history
+          Write-Host 'Duman testi başarılı.'
+          # Son taramalar bilerek 1 döndürdü; Actions bunu adımın sonucu saymasın.
           exit 0
 
       - name: Test sonuçlarını yükle
@@ -100,8 +144,10 @@ jobs:
           path: |
             TestResults/
             ${{ runner.temp }}/smoke-report.json
+            ${{ runner.temp }}/clamd/clamd.log
           if-no-files-found: ignore
           retention-days: 14
+
 
   # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
   # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.

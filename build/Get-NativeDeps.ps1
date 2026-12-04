@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Kalkan'ın yerel bağımlılıklarını resmi sürümlerinden indirir ve SHA-256 ile doğrular.
 
