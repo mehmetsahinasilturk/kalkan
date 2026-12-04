@@ -32,3 +32,8 @@ Tek üretici (dosya gezgini) ve N tüketici kullanılır. Kanal kapasitesi `N ×
 
 ## Sınırlamalar
 - TOCTOU: hash ile motorun içeriği yeniden okuması arasında dosya değişebilir. Gerçek zamanlı korumada değişiklik olayı yeniden tarama tetikleyecek.
+
+## 2. Aşama güncellemesi
+- **Hash veritabanı:** Kalıcı imzalar SQLite'a taşındı (`hash_signatures`, 32 baytlık BLOB birincil anahtar, `WITHOUT ROWID`). Sorgu sırası: yerleşik (bellek) → SQLite → yalnızca o taramaya özel listeler (`CompositeHashDatabase`). Her iş parçacığı kendi bağlantısını ve hazırlanmış sorgusunu kullanır. Bloom filtresi henüz eklenmedi; 7. Aşamadaki performans ölçümünde yeniden değerlendirilecek.
+- **Yeni sonuç türü `NotScanned`:** Motorun kapsamı dışındaki hedefler (boyut sınırı) "temiz" sayılmaz, hata da sayılmaz. Böylece rapor "bu dosya ClamAV ile tarandı" diye yanlış bilgi vermez.
+- **Sıra:** Hash → (ClamAV, YARA). İkisi de "pahalı" sınıfındadır; kesin tespitten sonra kalanlar atlanır.
