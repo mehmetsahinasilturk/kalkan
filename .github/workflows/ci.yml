@@ -190,7 +190,11 @@ jobs:
 
           & $kalkan update
           $updateExit = $LASTEXITCODE
-          & $kalkan update status
+          $status = & $kalkan update status
+          $status | Write-Host
+
+          # ClamAV: freshclam gerçekten imza indirmiş ve sürüm CVD başlığından okunmuş olmalı.
+          if (-not ($status | Select-String 'clamav .*sürüm: daily \d+')) { throw 'ClamAV imzaları indirilmemiş veya sürümü okunamadı.' }
 
           # YARA Forge kuralları yüklenmiş olmalı (binlerce kural).
           $engines = & $kalkan engines

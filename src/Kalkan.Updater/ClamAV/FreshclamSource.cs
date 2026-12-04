@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Kalkan.Engines.ClamAV;
 using Kalkan.Storage.Updates;
 
@@ -16,7 +15,7 @@ namespace Kalkan.Updater.ClamAV;
 /// <para><b>Veritabanı yeri:</b> Kalkan'ın kendi klasörü (<c>%LOCALAPPDATA%\Kalkan\clamav\db</c>). clamd bu klasörle
 /// başlatılmalıdır (<c>DatabaseDirectory</c>). Güncellemeden sonra çalışan clamd'ye <c>RELOAD</c> gönderilir.</para>
 /// </remarks>
-public sealed partial class FreshclamSource : IUpdateSource
+public sealed class FreshclamSource : IUpdateSource
 {
     /// <summary>Durum tablosundaki kaynak adı.</summary>
     public const string SourceName = "clamav";
@@ -87,6 +86,10 @@ public sealed partial class FreshclamSource : IUpdateSource
         Directory.CreateDirectory(_databaseDirectory);
         await File.WriteAllTextAsync(ConfigPath, BuildConfig(_databaseDirectory), cancellationToken);
 
+        // "Güncellendi mi" kararı freshclam'in metin çıktısına değil, veritabanı dosyalarının kendisine dayanır:
+        // çıktı biçimi sürümden sürüme değişir, dosyalar değişmez.
+        Dictionary<string, (long Length, DateTime Written)> before = Snapshot(_databaseDirectory);
+
         ProcessResult result = await _runner.RunAsync(_freshclamPath, [$"--config-file={ConfigPath}", "--stdout"], s_timeout, cancellationToken);
         if (result.TimedOut)
         {
@@ -105,14 +108,15 @@ public sealed partial class FreshclamSource : IUpdateSource
             throw new UpdateException($"freshclam {result.ExitCode} koduyla başarısız oldu: {LastLines(result.Output, 3)}");
         }
 
-        int databases = CountDatabases(_databaseDirectory);
+        Dictionary<string, (long Length, DateTime Written)> after = Snapshot(_databaseDirectory);
+        int databases = after.Count;
         if (databases == 0)
         {
             throw new UpdateException("freshclam başarılı göründü ama veritabanı klasöründe imza dosyası yok.");
         }
 
-        bool updated = UpdatedPattern().IsMatch(result.Output);
-        string version = DailyVersionPattern().Match(result.Output) is { Success: true } match ? $"daily {match.Groups[1].Value}" : previous?.Version ?? "?";
+        bool updated = after.Any(file => !before.TryGetValue(file.Key, out var old) || old != file.Value);
+        string version = ReadDailyVersion(_databaseDirectory) is { } daily ? $"daily {daily}" : previous?.Version ?? "?";
         string reload = updated ? await TryReloadAsync(cancellationToken) : string.Empty;
 
         return new UpdateOutcome(
@@ -134,8 +138,42 @@ public sealed partial class FreshclamSource : IUpdateSource
         "ReceiveTimeout 600",
         string.Empty);
 
-    private static int CountDatabases(string directory)
-        => Directory.EnumerateFiles(directory).Count(f => Path.GetExtension(f).ToLowerInvariant() is ".cvd" or ".cld" or ".cud");
+    private static Dictionary<string, (long Length, DateTime Written)> Snapshot(string directory)
+        => Directory.EnumerateFiles(directory)
+            .Where(f => Path.GetExtension(f).ToLowerInvariant() is ".cvd" or ".cld" or ".cud")
+            .Select(f => new FileInfo(f))
+            .ToDictionary(f => f.Name, f => (f.Length, f.LastWriteTimeUtc), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// daily veritabanının sürümünü dosya başlığından okur. CVD/CLD başlığı 512 baytlık ASCII metindir:
+    /// <c>ClamAV-VDB:oluşturma zamanı:sürüm:imza sayısı:...</c>.
+    /// </summary>
+    internal static string? ReadDailyVersion(string directory)
+    {
+        foreach (string name in new[] { "daily.cld", "daily.cvd", "daily.cud" })
+        {
+            string path = Path.Combine(directory, name);
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            byte[] header = new byte[512];
+            int read;
+            using (FileStream stream = File.OpenRead(path))
+            {
+                read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            }
+
+            string[] fields = System.Text.Encoding.ASCII.GetString(header, 0, read).Split(':');
+            if (fields.Length > 2 && fields[0] == "ClamAV-VDB" && fields[2].All(char.IsAsciiDigit) && fields[2].Length > 0)
+            {
+                return fields[2];
+            }
+        }
+
+        return null;
+    }
 
     private async Task<string> TryReloadAsync(CancellationToken cancellationToken)
     {
@@ -158,10 +196,4 @@ public sealed partial class FreshclamSource : IUpdateSource
 
     private static string LastLines(string output, int count)
         => string.Join(" | ", output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(count));
-
-    [GeneratedRegex(@"\.c[lv]d (database )?updated", RegexOptions.IgnoreCase)]
-    private static partial Regex UpdatedPattern();
-
-    [GeneratedRegex(@"daily\.c[lv]d.*?version:\s*(\d+)", RegexOptions.IgnoreCase)]
-    private static partial Regex DailyVersionPattern();
 }

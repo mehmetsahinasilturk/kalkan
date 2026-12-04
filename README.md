@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 2. Aşama.** Üç motor (SHA-256 hash, ClamAV, YARA-X), şifreli karantina, SQLite veritabanı ve tarama geçmişi hazır.
+> **Durum: 3. Aşama.** Üç motor (SHA-256 hash, ClamAV, YARA-X), şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -62,6 +62,12 @@ dotnet run --project src/Kalkan.Cli -- scan "$env:USERPROFILE\Downloads"
 # Tespit hattını Defender'a takılmadan dene: zararsız test dosyası üret, sonra tara
 dotnet run --project src/Kalkan.Cli -- testfile $env:TEMP
 dotnet run --project src/Kalkan.Cli -- scan "$env:TEMP\kalkan-test-signature.txt"
+
+# İmza ve kuralları güncelle (yalnızca HTTPS, bütünlük doğrulamalı) ve durumu gör
+dotnet run --project src/Kalkan.Cli -- update
+dotnet run --project src/Kalkan.Cli -- update status
+dotnet run --project src/Kalkan.Cli -- update rollback          # YARA Forge'u önceki sürüme döndür
+dotnet run --project src/Kalkan.Cli -- update set-key           # abuse.ch Auth-Key (girdiden okunur, DPAPI ile saklanır)
 
 # Zararlıları şifreli karantinaya taşı (şüpheliler yalnızca raporlanır)
 dotnet run --project src/Kalkan.Cli -- scan "$env:USERPROFILE\Downloads" --quarantine
@@ -134,7 +140,10 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855;Win.Trojan.Orne
 
 - `kalkan.db`: SQLite veritabanı (kalıcı hash imzaları, tarama geçmişi, karantina dizini)
 - `quarantine\*.kq`: şifreli karantina dosyaları (AES-256-CTR; çalıştırılamaz, açılamaz)
-- `rules\yara\*.yar`: kullanıcı YARA kuralları
+- `rules\yara\*.yar`: kullanıcının kendi YARA kuralları (güncelleyici dokunmaz)
+- `rules\yara-forge\`: güncelleyicinin yönettiği YARA Forge kuralları (önceki sürüm `yara-forge.previous`)
+- `clamav\db\`: freshclam'in indirdiği ClamAV imzaları (clamd bu klasörle başlatılmalı)
+- `secretsbusech.key`: DPAPI ile şifrelenmiş abuse.ch Auth-Key
 - `logs\kalkan-cli-YYYYMMDD.log`: günlükler. Günlük döner, 10 MB'ta bölünür, 14 dosya saklanır.
 
 5. Aşamada (Windows Service) bu veriler ACL ile korunan `%ProgramData%\Kalkan` altına taşınacak.
@@ -153,7 +162,7 @@ flowchart TB
     subgraph Svc["Kalkan.Service (5. Aşama, LocalSystem)"]
         RT["Gerçek zamanlı izleme"]
         SCH["Zamanlayıcı"]
-        UPD["Kalkan.Updater (3. Aşama)"]
+        UPD["Kalkan.Updater ✅ (3. Aşama)"]
     end
 
     ORCH["ScanOrchestrator ✅"]
@@ -190,7 +199,7 @@ flowchart TB
 | `Kalkan.Storage` | SQLite (hash imzaları, geçmiş, karantina dizini), şifreli karantina kasası | ✅ |
 | `Kalkan.Cli` | Komut satırı (`kalkan.exe`) | ✅ |
 | `Kalkan.Tests` | Birim ve entegrasyon testleri (xUnit v3 + Shouldly) | ✅ |
-| `Kalkan.Updater` | İmza ve uygulama güncellemeleri | 3. Aşama |
+| `Kalkan.Updater` | İmza/kural güncellemeleri: YARA Forge, MalwareBazaar, freshclam ([ADR 0008](docs/adr/0008-updater.md)) | ✅ |
 | `Kalkan.Service` | Windows Service | 5. Aşama |
 | `Kalkan.UI` | WPF arayüz | 6. Aşama |
 
@@ -238,11 +247,13 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (2. Aşama)
+## Bilinen sınırlamalar (3. Aşama)
 
-**Hazır imza ve kural beslemesi yok.** Motorlar hazır ama içleri neredeyse boş: yalnızca yerleşik test imzaları/kuralları ve kullanıcının eklediği listeler var. ClamAV'ın gerçek imzaları (freshclam), YARA Forge kuralları ve abuse.ch hash beslemeleri 3. Aşamadaki güncelleyiciyle gelecek. Şu an gerçek zararlı yakalama oranı düşüktür.
+**Güncellemeler elle başlatılır.** `kalkan update` çalıştırılmalı; zamanlanmış otomatik güncelleme 5. Aşamada servisle gelecek.
 
-**ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; servis (5. Aşama) yönetecek.
+**MalwareBazaar için Auth-Key gerekir.** abuse.ch'nin ücretsiz anahtarı (https://auth.abuse.ch) olmadan bu kaynak atlanır. CSV biçimi gerçek bir anahtarla henüz doğrulanmadı (ayrıştırıcı başlıktan sütun bulur; bkz. ADR 0008).
+
+**ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; freshclam'in indirdiği veritabanıyla (`clamav\db`) clamd'yi kullanıcı başlatır. Servis (5. Aşama) bunu yönetecek.
 
 **Karantina şifrelemesi gizlilik için değil.** AES anahtarı veritabanında durur; amaç dosyayı çalıştırılamaz ve tanınamaz hale getirmek. Kasa 5. Aşamada ACL korumalı `%ProgramData%` altına taşınacak.
 
@@ -267,7 +278,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 1. ✅ İskelet, hash motoru, CLI, EICAR
 2. ✅ ClamAV + YARA-X, şifreli karantina, SQLite, tarama geçmişi
-3. Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
+3. ✅ Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
 4. Sezgisel analiz ve Authenticode/katalog güven katmanı
 5. Windows Service, gerçek zamanlı koruma, zamanlayıcı
 6. WPF arayüz, tepsi, bildirimler, sağ tık menüsü

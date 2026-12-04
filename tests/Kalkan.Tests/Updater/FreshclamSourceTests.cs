@@ -32,10 +32,17 @@ public sealed class FreshclamSourceTests : IDisposable
         }
     }
 
-    private FakeRunner Succeeding(string output) => new(_ =>
+    /// <summary>Gerçek CVD başlığı biçimi: "ClamAV-VDB:zaman:sürüm:imza sayısı:...".</summary>
+    private void WriteDatabases(int dailyVersion)
     {
-        File.WriteAllText(Path.Combine(_database, "daily.cvd"), "x");
-        File.WriteAllText(Path.Combine(_database, "main.cvd"), "x");
+        Directory.CreateDirectory(_database);
+        File.WriteAllText(Path.Combine(_database, "daily.cvd"), $"ClamAV-VDB:01 Dec 2026 08-00 +0000:{dailyVersion}:2100000:90:x:y:z:0".PadRight(512));
+        File.WriteAllText(Path.Combine(_database, "main.cvd"), "ClamAV-VDB:01 Jan 2026 00-00 +0000:62:6000000:90:x:y:z:0".PadRight(512));
+    }
+
+    private FakeRunner Downloading(int dailyVersion, string output = "") => new(_ =>
+    {
+        WriteDatabases(dailyVersion);
         return new ProcessResult(0, output, TimedOut: false);
     });
 
@@ -54,7 +61,8 @@ public sealed class FreshclamSourceTests : IDisposable
     public async Task Successful_update_writes_config_counts_databases_and_reloads_clamd()
     {
         await using var clamd = new FakeClamdServer(_ => "stream: OK");
-        FakeRunner runner = Succeeding("daily.cld updated (version: 27841, sigs: 2100000, f-level: 90, builder: x)\nmain.cvd database is up-to-date (version: 62)");
+        // Çıktı metni bilerek boş: karar freshclam'in çıktı biçimine değil, veritabanı dosyalarına dayanır.
+        FakeRunner runner = Downloading(27841);
         var source = new FreshclamSource(_freshclam, _database, runner, new ClamdClient(new ClamdOptions { Port = clamd.Port }));
 
         UpdateOutcome outcome = await source.UpdateAsync(null, TestContext.Current.CancellationToken);
@@ -72,7 +80,8 @@ public sealed class FreshclamSourceTests : IDisposable
     [Fact]
     public async Task Up_to_date_does_not_reload()
     {
-        FakeRunner runner = Succeeding("daily.cld database is up-to-date (version: 27841)\nmain.cvd database is up-to-date (version: 62)");
+        WriteDatabases(27841);
+        var runner = new FakeRunner(_ => new ProcessResult(0, "daily.cld database is up-to-date", TimedOut: false));
         var source = new FreshclamSource(_freshclam, _database, runner);
 
         UpdateOutcome outcome = await source.UpdateAsync(null, TestContext.Current.CancellationToken);

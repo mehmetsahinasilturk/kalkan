@@ -9,6 +9,14 @@
 | [Serilog](https://github.com/serilog/serilog) (Extensions.Logging, Sinks.File) | 10.0.0 / 7.0.0 | Apache-2.0 | NuGet paketi. |
 | Microsoft.Extensions.Logging | 10.0.15 | MIT | NuGet paketi. |
 
+## Güncelleyicinin indirdiği veriler (depoda yer almaz, kullanıcının makinesine indirilir)
+
+| Veri | Kaynak | Koşullar |
+|---|---|---|
+| YARA Forge kural paketleri | github.com/YARAHQ/yara-forge | Kurallar farklı lisanslardan derlenir (ör. DRL 1.1, MIT, ELv2); her kuralın lisansı meta verisindedir. Kişisel kullanım uygundur; yeniden dağıtımda kural lisansları dikkate alınmalıdır. |
+| MalwareBazaar SHA-256 listesi | abuse.ch | Adil kullanım ilkeleriyle ücretsiz; Auth-Key gerekir. Ticari kullanım ayrı abonelik gerektirebilir. |
+| ClamAV imza veritabanı | database.clamav.net (Cisco Talos) | ClamAV imza lisansı; freshclam ile indirilir, Kalkan tarafından yeniden dağıtılmaz. |
+
 Yalnızca testlerde: xUnit v3 (Apache-2.0), Shouldly (BSD-3-Clause), Microsoft.NET.Test.Sdk (MIT).
 
 Dağıtım paketi (8. Aşama) bu bileşenlerin lisans metinlerini de içerecek.
