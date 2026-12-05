@@ -19,7 +19,7 @@ public sealed record WebListSource(string Name, Uri Url, WebCategory Category, i
     /// </summary>
     public static IReadOnlyList<WebListSource> Defaults { get; } =
     [
-        new("URLhaus (abuse.ch)", new Uri("https://urlhaus.abuse.ch/downloads/hostfile/"), WebCategory.Malware, 10),
+        new("URLhaus (malware-filter)", new Uri("https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt"), WebCategory.Malware, 10),
         new("Phishing Army", new Uri("https://phishing.army/download/phishing_army_blocklist.txt"), WebCategory.Phishing, 100),
         new("StevenBlack hosts", new Uri("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"), WebCategory.Ads, 1000),
     ];
