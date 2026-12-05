@@ -1,7 +1,8 @@
-using System.CommandLine;
+﻿using System.CommandLine;
 using System.Text.Json;
 using Kalkan.Cli.Infrastructure;
 using Kalkan.Cli.Output;
+using Kalkan.Runtime;
 using Kalkan.Runtime.Ipc;
 using Kalkan.Updater.ClamAV;
 
@@ -48,9 +49,13 @@ internal static class ServiceCommand
         var settings = new Command("settings", "Servis ayarlarını JSON olarak gösterir.");
         settings.SetAction((_, ct) => SettingsAsync(context, ct));
 
+        var extensionDirectory = new Argument<string?>("klasör") { Description = "Eklentinin yazılacağı tam yol; boş bırakılırsa otomatik yazma kapatılır.", Arity = ArgumentArity.ZeroOrOne };
+        var webExtension = new Command("web-extension", "Otomatik güncellemede web eklentisinin yazılacağı klasörü ayarlar (yönetici gerekir).") { extensionDirectory };
+        webExtension.SetAction((parseResult, ct) => WebExtensionAsync(context, parseResult.GetValue(extensionDirectory), ct));
+
         return new Command("service", "Kalkan arka plan servisi (gerçek zamanlı koruma).")
         {
-            install, uninstall, start, stop, status, pause, resume, events, scan, update, settings,
+            install, uninstall, start, stop, status, pause, resume, events, scan, update, settings, webExtension,
         };
     }
 
@@ -205,6 +210,28 @@ internal static class ServiceCommand
             await context.Out.WriteLineAsync($"{e.Time.LocalDateTime.ToString("G", DisplayFormat.Culture)}  [{e.Kind}] {detail}");
         }
 
+        return ExitCodes.Clean;
+    }
+
+    internal static async Task<int> WebExtensionAsync(CliContext context, string? directory, CancellationToken cancellationToken)
+    {
+        (IpcResponse? current, int code) = await SendAsync(context, new IpcRequest { Command = IpcCommands.GetSettings }, cancellationToken);
+        if (current?.Settings is null)
+        {
+            return code == ExitCodes.Clean ? ExitCodes.Error : code;
+        }
+
+        string? target = string.IsNullOrWhiteSpace(directory) ? null : Path.GetFullPath(directory);
+        KalkanSettings updated = current.Settings with { Updates = current.Settings.Updates with { WebExtensionDirectory = target } };
+        (IpcResponse? response, int setCode) = await SendAsync(context, new IpcRequest { Command = IpcCommands.SetSettings, Settings = updated }, cancellationToken);
+        if (response is null || !response.Ok)
+        {
+            return setCode == ExitCodes.Clean ? ExitCodes.Error : setCode;
+        }
+
+        await context.Out.WriteLineAsync(target is null
+            ? "Eklenti otomatik yazımı kapatıldı."
+            : $"Her güncellemede eklenti şuraya yazılacak: {target}");
         return ExitCodes.Clean;
     }
 

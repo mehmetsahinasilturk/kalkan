@@ -1,4 +1,4 @@
-# CLAUDE.md
+﻿# CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -68,7 +68,7 @@ Projects (`src/`):
 
 - **Phase 7 (ADR 0012)**: in `Kalkan.Service`, `RansomwareDetector` (pure, sliding-window scoring, alert-only: never kills/deletes), `EntropySampler`, `ActivityMonitor` (watchers → bounded drop-oldest channel), `UsbMonitor` (5 s polling of `Removable` drives; first poll marks existing drives known). `ProtectionCore.ReportRansomware`/`HandleUsbInsertedAsync` emit `ransomware`/`usb` events (UI notifies on `ransomware`). Scan cache: `IScanCache` (Core) set post-init via `ScanOrchestrator.UseCache`; `SqliteScanCache` (Storage, schema v3 `scan_cache`) keyed by path+length+mtime+stamp (`ScanCacheStamp`: version, engines, update state, rule/db dir fingerprints); only clean, non-failed results recorded. Settings: `Ransomware`, `Usb`, `Performance`.
 - **Phase 8 (ADR 0013)**: `Kalkan.Updater/SelfUpdate/SelfUpdater` (HTTPS manifest `{version,url,sha256,size,notes}`, only strictly higher versions, SHA-256 check, zip-slip-safe extract, every file verified against `SHA256SUMS.txt`, unlisted files rejected); CLI `self-update [--download] [--manifest-url]`, env `KALKAN_SELFUPDATE_URL`; it never installs, only stages under `<root>\selfupdate`. Packaging: `build/New-Package.ps1` (self-contained win-x64 → `dist/`), `build/package/Install-Kalkan.ps1` / `Uninstall-Kalkan.ps1`; CI job `package` installs, updates and uninstalls on the runner.
-- **Web protection (ADR 0014)**: `Kalkan.Updater/Web` (`DomainParser`, `WebFilter` with suffix match and `ProtectedDomains` that are never blocked, `WebListStore` under `AppPaths.WebDirectory`, `WebListUpdater` per-source isolated, `BrowserExtensionBuilder` → Chrome/Edge MV3 extension with DNR rules + `webNavigation` block page). CLI `kalkan web update|check|status|extension`. No proxy/DNS/hosts/policy changes, ever. Release workflow `.github/workflows/release.yml` (tag `v*`) publishes the package zip + `kalkan-update.json` (repo is public so `self-update` works).
+- **Web protection (ADR 0014)**: `Kalkan.Updater/Web` (`DomainParser`, `WebFilter` with suffix match and `ProtectedDomains` that are never blocked, `WebListStore` under `AppPaths.WebDirectory`, `WebListUpdater` per-source isolated, `BrowserExtensionBuilder` → Chrome/Edge MV3 extension with DNR rules + `webNavigation` block page). CLI `kalkan web update|check|status|extension`. The service `UpdateJob` also refreshes web lists (`Updates.WebLists`) and, if `Updates.WebExtensionDirectory` is set (`kalkan service web-extension <dir>`), rewrites the extension there. No proxy/DNS/hosts/policy changes, ever. Release workflow `.github/workflows/release.yml` (tag `v*`) publishes the package zip + `kalkan-update.json` (repo is public so `self-update` works).
 
 Later phases add no placeholder projects ahead of their phase.
 

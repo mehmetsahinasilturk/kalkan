@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Kalkan.Cli;
 using Kalkan.Cli.Infrastructure;
 using Kalkan.Core.Detection;
@@ -56,6 +56,20 @@ public sealed class ServiceTests : IDisposable
         var settings = new KalkanSettings();
         settings.Validate().ShouldBeEmpty();
         settings.Realtime.AutoQuarantine.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Web_lists_update_is_on_by_default_and_extension_directory_must_be_absolute()
+    {
+        var defaults = new KalkanSettings();
+        defaults.Updates.WebLists.ShouldBeTrue();
+        defaults.Updates.WebExtensionDirectory.ShouldBeNull();
+
+        var relative = new KalkanSettings { Updates = new UpdateSettings { WebExtensionDirectory = "eklenti" } };
+        relative.Validate().ShouldNotBeEmpty();
+
+        var absolute = new KalkanSettings { Updates = new UpdateSettings { WebExtensionDirectory = Path.Combine(_home.Path, "eklenti") } };
+        absolute.Validate().ShouldBeEmpty();
     }
 
     [Theory]

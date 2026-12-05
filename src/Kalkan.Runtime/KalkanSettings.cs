@@ -47,6 +47,15 @@ internal sealed record UpdateSettings
 
     /// <summary>Güncellemeler arası saat (1-168).</summary>
     public int IntervalHours { get; init; } = 24;
+
+    /// <summary>Güncelleme sırasında web koruması listeleri de (HTTPS, yalnızca indirme) yenilensin mi.</summary>
+    public bool WebLists { get; init; } = true;
+
+    /// <summary>
+    /// Doluysa liste güncellenince Chrome/Edge eklentisi bu klasöre yeniden yazılır (tam yol).
+    /// Tarayıcı eklentiyi bir sonraki başlatmada veya "yenile" düğmesiyle yükler.
+    /// </summary>
+    public string? WebExtensionDirectory { get; init; }
 }
 
 /// <summary>Fidye yazılımı davranış izleme ayarları (yalnızca uyarır; süreç sonlandırmaz, dosya silmez).</summary>
@@ -131,6 +140,11 @@ internal sealed record KalkanSettings
         if (Updates.IntervalHours is < 1 or > 168)
         {
             errors.Add("Güncelleme aralığı 1 ile 168 saat arasında olmalı.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(Updates.WebExtensionDirectory) && !Path.IsPathFullyQualified(Updates.WebExtensionDirectory))
+        {
+            errors.Add($"Eklenti klasörü tam (mutlak) yol olmalı: '{Updates.WebExtensionDirectory}'.");
         }
 
         if (Realtime.MaxFileSizeMegabytes is < 1 or > 4096)

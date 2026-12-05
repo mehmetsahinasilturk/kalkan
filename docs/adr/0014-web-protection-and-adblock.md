@@ -1,4 +1,4 @@
-# ADR 0014: Web koruması ve reklam engelleme (Chrome/Edge eklentisi)
+﻿# ADR 0014: Web koruması ve reklam engelleme (Chrome/Edge eklentisi)
 
 **Durum:** Uygulandı (8. Aşama sonrası ek)
 
@@ -32,3 +32,10 @@ Kullanıcı Edge ve Chrome için gerçek zamanlı internet koruması ve reklam e
 - Reklam engelleme alan adı tabanlıdır (EasyList türü ayrıntılı kozmetik/ağ filtreleri yok); aynı alan adından gelen reklamlar (ör. YouTube) engellenmez.
 - Listeler imzalı değildir; bütünlük yalnızca HTTPS ve biçim doğrulamasına dayanır.
 - İçerik taraması yoktur: yalnızca alan adı eşleşir. Listede olmayan yeni kimlik avı siteleri geçer.
+
+## Ek: otomatik liste yenileme (0.2.2)
+
+- Servisin zamanlanmış güncellemesi (`UpdateJob`) artık web listelerini de yeniler (`Updates.WebLists`, varsayılan açık). Yalnızca HTTPS ile liste indirilir; adres geçmişi hiçbir yere gönderilmez.
+- `Updates.WebExtensionDirectory` doluysa liste güncellenince eklenti o klasöre yeniden yazılır. Ayar `kalkan service web-extension <klasör>` ile (yönetici) yapılır; boş bırakılırsa kapanır.
+- Tarayıcıya eklentiyi yeniden yükletmek mümkün değil (politika değiştirmeyiz): Chrome/Edge değişen dosyaları bir sonraki başlatmada veya eklentide "yenile"ye basılınca alır.
+- Bir web kaynağının hatası diğer güncellemeleri durdurmaz.

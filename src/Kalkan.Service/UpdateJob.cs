@@ -1,4 +1,4 @@
-using Kalkan.Engines.ClamAV;
+﻿using Kalkan.Engines.ClamAV;
 using Kalkan.Runtime;
 using Kalkan.Runtime.Ipc;
 using Kalkan.Storage.Signatures;
@@ -6,6 +6,8 @@ using Kalkan.Storage.Updates;
 using Kalkan.Updater;
 using Kalkan.Updater.AbuseCh;
 using Kalkan.Updater.ClamAV;
+using Kalkan.Updater.SelfUpdate;
+using Kalkan.Updater.Web;
 using Kalkan.Updater.Yara;
 using Microsoft.Extensions.Logging;
 
@@ -41,7 +43,36 @@ internal sealed class UpdateJob(ProtectionCore core, AppPaths paths, ILoggerFact
 
         bool changed = results.Any(r => r.Outcome.Status == UpdateStatus.Updated);
         string summary = string.Join("; ", results.Select(r => $"{r.Source}: {r.Outcome.Status}"));
+
+        UpdateSettings updates = core.Settings.Updates;
+        if (updates.WebLists)
+        {
+            summary += "; " + await UpdateWebAsync(downloader, updates, cancellationToken);
+        }
+
         core.Events.Add(new ProtectionEvent(DateTimeOffset.UtcNow, "update", Detail: summary));
         return changed;
+    }
+
+    /// <summary>Web listelerini yeniler; bir hata diğer güncellemeleri etkilemez. Eklenti klasörü ayarlıysa eklentiyi yeniden yazar.</summary>
+    private async Task<string> UpdateWebAsync(SecureDownloader downloader, UpdateSettings updates, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var store = new WebListStore(paths.WebDirectory);
+            IReadOnlyList<WebUpdateResult> web = await new WebListUpdater(downloader, store).UpdateAsync(WebListSource.Defaults, cancellationToken);
+            string text = $"web: {web.Count(r => r.Updated)}/{web.Count} liste";
+            if (web.Any(r => r.Updated) && !string.IsNullOrWhiteSpace(updates.WebExtensionDirectory))
+            {
+                BrowserExtensionBuilder.Build(store.Load(), updates.WebExtensionDirectory, SelfUpdater.CurrentVersion().ToString());
+                text += ", eklenti yazıldı";
+            }
+
+            return text;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return $"web: hata ({ex.GetType().Name})";
+        }
     }
 }
