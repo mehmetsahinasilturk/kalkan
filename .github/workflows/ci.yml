@@ -285,9 +285,24 @@ jobs:
           Write-Host "Canlı güncelleme başarılı: $ruleCount YARA kuralı."
           exit 0
 
-  # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
-  # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.
-  # Bu imza Smart App Control için geçerli DEĞİLDİR; amaç yalnızca hangi dosyaların imzalandığını sınamak.
+      - name: Web koruması gerçek listeler ve eklenti
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD 'src/Kalkan.Cli/bin/Release/net10.0/kalkan.exe'
+          $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-web'
+          & $kalkan web update
+          & $kalkan web status
+          $ext = Join-Path $env:RUNNER_TEMP 'kalkan-ext'
+          & $kalkan web extension --out $ext
+          Get-ChildItem $ext | Format-Table Name, Length
+          $ads = (Get-Content (Join-Path $ext 'rules_ads.json') -Raw | ConvertFrom-Json).Count
+          Write-Host "reklam kural sayısı: $ads"
+          if ($ads -lt 10) { throw 'Reklam kuralı üretilemedi (StevenBlack biçimi çözülemedi?).' }
+          & $kalkan web check https://doubleclick.net
+          if ($LASTEXITCODE -ne 1) { throw 'doubleclick.net engellenmeliydi.' }
+          & $kalkan web check https://github.com
+          if ($LASTEXITCODE -ne 0) { throw 'github.com engellenmemeliydi.' }
+
   package:
     name: Kurulum paketi (üret, kur, kaldır)
     runs-on: windows-latest
@@ -345,6 +360,9 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path $installDir); $i++) { Start-Sleep 1 }
           if (Test-Path $installDir) { throw 'Kurulum klasörü silinmedi.' }
 
+  # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
+  # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.
+  # Bu imza Smart App Control için geçerli DEĞİLDİR; amaç yalnızca hangi dosyaların imzalandığını sınamak.
   signing-plumbing:
     name: İmzalama tesisatı testi
     runs-on: windows-latest
