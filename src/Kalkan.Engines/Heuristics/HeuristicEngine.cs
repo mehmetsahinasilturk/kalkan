@@ -1,4 +1,4 @@
-using Kalkan.Core.Engines;
+﻿using Kalkan.Core.Engines;
 using Kalkan.Core.Scanning;
 
 namespace Kalkan.Engines.Heuristics;
@@ -124,8 +124,12 @@ public sealed class HeuristicEngine : IScanEngine
         ArgumentNullException.ThrowIfNull(options);
         var hits = new List<HeuristicHit>();
 
+        // Cygwin/MSYS çalışma zamanı (Git for Windows'taki msys-2.0.dll vb.) fork() taklidi için yazılabilir kod bölümü
+        // ve süreç API'leri kullanır; kendine özgü ".autoloa" + ".cygwin_" bölümleriyle tanınır.
+        bool cygwinRuntime = IsCygwinRuntime(pe);
+
         PeSection? writableCode = pe.Sections.FirstOrDefault(s => s.IsExecutable && s.IsWritable);
-        if (writableCode is not null)
+        if (writableCode is not null && !cygwinRuntime)
         {
             hits.Add(new HeuristicHit(25, $"Hem yazılabilir hem çalıştırılabilir bölüm '{writableCode.Name}' (kendini değiştiren/açan kod)"));
         }
@@ -161,13 +165,17 @@ public sealed class HeuristicEngine : IScanEngine
 
         if (!pe.IsDotNet)
         {
-            hits.AddRange(EvaluateImports(pe));
+            hits.AddRange(EvaluateImports(pe, cygwinRuntime));
         }
 
         return hits;
     }
 
-    private static IEnumerable<HeuristicHit> EvaluateImports(PeAnalysis pe)
+    private static bool IsCygwinRuntime(PeAnalysis pe)
+        => pe.Sections.Any(s => string.Equals(s.Name, ".autoloa", StringComparison.Ordinal))
+        && pe.Sections.Any(s => string.Equals(s.Name, ".cygwin_", StringComparison.Ordinal));
+
+    private static IEnumerable<HeuristicHit> EvaluateImports(PeAnalysis pe, bool cygwinRuntime)
     {
         if (pe.IsDll)
         {
@@ -189,7 +197,9 @@ public sealed class HeuristicEngine : IScanEngine
 
         if (unmap && remoteWrite && Has(pe, "setthreadcontext", "resumethread"))
         {
-            yield return new HeuristicHit(35, "Süreç içi boşaltma (process hollowing) API dizisi");
+            yield return cygwinRuntime
+                ? new HeuristicHit(10, "Süreç içi boşaltma benzeri API dizisi (Cygwin/MSYS çalışma zamanı; fork taklidi olağandır)")
+                : new HeuristicHit(35, "Süreç içi boşaltma (process hollowing) API dizisi");
         }
         else if (remoteAlloc && remoteWrite && remoteExec)
         {

@@ -1,4 +1,4 @@
-using Kalkan.Core.Engines;
+﻿using Kalkan.Core.Engines;
 using Kalkan.Engines.Heuristics;
 using Kalkan.Tests.TestSupport;
 
@@ -61,6 +61,38 @@ public sealed class HeuristicEngineTests
         result.Kind.ShouldBe(EngineResultKind.Suspicious);
         result.Score.ShouldBe(70); // W+X 25 + entropi 20 + paketleyici 15 + boş bölüm 10
         result.Reasons!.ShouldContain(r => r.Contains("paketleyici", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Cygwin_runtime_markers_do_not_reach_suspicious_threshold()
+    {
+        // msys-2.0.dll (Git for Windows): yazılabilir ".autoloa" + ".cygwin_" ve fork taklidi için süreç API'leri.
+        byte[] pe = new TestPeBuilder()
+            .Section(".text", TestPeBuilder.Code, TestPeBuilder.PlainCode(8192))
+            .Section(".autoloa", TestPeBuilder.Code | System.Reflection.PortableExecutable.SectionCharacteristics.MemWrite, TestPeBuilder.PlainCode(512))
+            .Section(".cygwin_", TestPeBuilder.Data, new byte[256])
+            .AsDll()
+            .Imports(("kernel32.dll", ["ExitProcess"]), ("ntdll.dll", ["NtUnmapViewOfSection"]), ("kernel32.dll", ["WriteProcessMemory", "SetThreadContext", "ResumeThread"]))
+            .Build();
+
+        EngineResult result = await ScanAsync(pe);
+
+        (result.Kind == EngineResultKind.Clean || result.Score < 60).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Writable_autoload_section_without_cygwin_marker_is_still_flagged()
+    {
+        byte[] pe = new TestPeBuilder()
+            .Section(".text", TestPeBuilder.Code, TestPeBuilder.PlainCode(8192))
+            .Section(".autoloa", TestPeBuilder.Code | System.Reflection.PortableExecutable.SectionCharacteristics.MemWrite, TestPeBuilder.PlainCode(512))
+            .Imports(s_normalImports)
+            .Build();
+
+        EngineResult result = await ScanAsync(pe);
+
+        result.Kind.ShouldBe(EngineResultKind.Suspicious);
+        result.Reasons!.ShouldContain(r => r.Contains("yazılabilir", StringComparison.Ordinal));
     }
 
     [Fact]
