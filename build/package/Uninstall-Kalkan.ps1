@@ -45,5 +45,5 @@ else {
 
 # Çalışan betik kendi klasörünü silemez; klasör kısa bir gecikmeyle ayrı süreçte silinir.
 $escaped = $InstallDir.Replace("'", "''")
-Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Start-Sleep 3; Remove-Item -LiteralPath '$escaped' -Recurse -Force -ErrorAction SilentlyContinue"
+Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "Start-Sleep 2; for (`$i=0; `$i -lt 10 -and (Test-Path -LiteralPath '$escaped'); `$i++) { Remove-Item -LiteralPath '$escaped' -Recurse -Force -ErrorAction SilentlyContinue; Start-Sleep 1 }"
 Write-Host 'Kalkan kaldırıldı.'

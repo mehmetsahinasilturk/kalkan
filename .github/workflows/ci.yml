@@ -342,6 +342,7 @@ jobs:
           & (Join-Path $installDir 'Uninstall-Kalkan.ps1') -InstallDir $installDir
           Start-Sleep -Seconds 6
           if (Get-Service -Name Kalkan -ErrorAction SilentlyContinue) { throw 'Servis kaldırılmadı.' }
+          for ($i = 0; $i -lt 30 -and (Test-Path $installDir); $i++) { Start-Sleep 1 }
           if (Test-Path $installDir) { throw 'Kurulum klasörü silinmedi.' }
 
   signing-plumbing:
