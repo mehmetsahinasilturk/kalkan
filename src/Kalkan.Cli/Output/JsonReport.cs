@@ -10,7 +10,8 @@ internal sealed record ThreatOutcome(ThreatAction Action, string? Detail = null)
 
 /// <summary>Tarama özetini makine tarafından okunabilir JSON olarak yazar (betikler ve ileride UI/servis için).</summary>
 /// <remarks>
-/// Şema sürümü 1; 2. Aşamada yalnızca alan eklendi (<c>disabledEngines</c>, tehdit başına <c>action</c>),
+/// Şema sürümü 1; sonraki aşamalarda yalnızca alan eklendi (<c>disabledEngines</c>; tehdit başına <c>action</c>,
+/// <c>signature</c>, <c>publisher</c>, <c>note</c>, <c>reasons</c>),
 /// mevcut alanlar değişmedi.
 /// </remarks>
 internal static class JsonReport
@@ -52,7 +53,11 @@ internal static class JsonReport
                     t.MaxSeverity.ToString(),
                     t.PrimaryDetection?.EngineName,
                     outcome.Action,
-                    outcome.Detail);
+                    outcome.Detail,
+                    t.Trust?.Level.ToString(),
+                    t.Trust?.Publisher,
+                    t.Note,
+                    [.. t.Findings.SelectMany(f => f.Result.Reasons ?? [])]);
             })],
             TotalIssues: summary.TotalIssues,
             Issues: [.. summary.Issues.Select(i => new JsonIssue(i.Path, i.Message))]);
@@ -86,7 +91,11 @@ internal static class JsonReport
         string Severity,
         string? Engine,
         ThreatAction Action,
-        string? ActionDetail);
+        string? ActionDetail,
+        string? Signature,
+        string? Publisher,
+        string? Note,
+        IReadOnlyList<string> Reasons);
 
     internal sealed record JsonIssue(string Path, string Message);
 }

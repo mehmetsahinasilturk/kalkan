@@ -1,6 +1,7 @@
 using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
 using Kalkan.Core.Hashing;
+using Kalkan.Core.Trust;
 
 namespace Kalkan.Core.Scanning;
 
@@ -10,14 +11,16 @@ namespace Kalkan.Core.Scanning;
 /// <param name="Sha256">İçeriğin özeti; dosya okunamadıysa <c>null</c>.</param>
 /// <param name="Verdict">Nihai karar.</param>
 /// <param name="Findings">Her motorun ayrı sonucu (çalışma sırasıyla).</param>
-/// <param name="Note">Atlama nedeni veya hata açıklaması.</param>
+/// <param name="Note">Atlama nedeni, hata açıklaması veya güven katmanının karar düzeltmesi.</param>
+/// <param name="Trust">Dijital imza değerlendirmesi (yalnızca tehdit adayı dosyalarda yapılır).</param>
 public sealed record FileScanResult(
     string Path,
     long Length,
     Sha256Hash? Sha256,
     Verdict Verdict,
     IReadOnlyList<EngineFinding> Findings,
-    string? Note = null)
+    string? Note = null,
+    FileTrust? Trust = null)
 {
     /// <summary>Kesin tespit bildiren ilk motorun bulgusu; yoksa <c>null</c>.</summary>
     public EngineFinding? PrimaryDetection
@@ -27,7 +30,8 @@ public sealed record FileScanResult(
     public string? ThreatName => Verdict switch
     {
         Verdict.Malicious => PrimaryDetection?.Result.ThreatName,
-        Verdict.Suspicious => "Kalkan.Heuristic.Suspicious",
+        // Güven katmanı zararlıyı şüpheliye indirdiyse özgün tespit adı korunur.
+        Verdict.Suspicious => PrimaryDetection?.Result.ThreatName ?? "Kalkan.Heuristic.Suspicious",
         _ => null,
     };
 

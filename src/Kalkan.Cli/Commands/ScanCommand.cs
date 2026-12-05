@@ -5,6 +5,8 @@ using Kalkan.Core.Detection;
 using Kalkan.Core.Hashing;
 using Kalkan.Core.IO;
 using Kalkan.Core.Scanning;
+using Kalkan.Core.Trust;
+using Kalkan.Engines.Trust;
 using Kalkan.Storage;
 using Kalkan.Storage.History;
 using Kalkan.Storage.Quarantine;
@@ -57,6 +59,7 @@ internal static partial class ScanCommand
         };
         var noClamAv = new Option<bool>("--no-clamav") { Description = "ClamAV motorunu kullanma." };
         var noYara = new Option<bool>("--no-yara") { Description = "YARA motorunu kullanma." };
+        var noHeuristic = new Option<bool>("--no-heuristic") { Description = "PE sezgisel analizini kullanma." };
         var exclude = new Option<string[]>("--exclude", "-x")
         {
             Description = "Hariç tutulacak klasör veya dosya (birden çok kez verilebilir).",
@@ -76,7 +79,7 @@ internal static partial class ScanCommand
 
         var command = new Command("scan", "Dosya veya klasörleri tarar.")
         {
-            paths, json, quarantine, threads, maxSize, hashDb, rules, clamd, noClamAv, noYara, exclude, excludeExt, followLinks, verbose,
+            paths, json, quarantine, threads, maxSize, hashDb, rules, clamd, noClamAv, noYara, noHeuristic, exclude, excludeExt, followLinks, verbose,
         };
 
         command.SetAction((parseResult, cancellationToken) => RunAsync(
@@ -97,6 +100,7 @@ internal static partial class ScanCommand
                 ClamdEndpoint = parseResult.GetValue(clamd),
                 UseClamAv = !parseResult.GetValue(noClamAv),
                 UseYara = !parseResult.GetValue(noYara),
+                UseHeuristics = !parseResult.GetValue(noHeuristic),
             },
             cancellationToken));
 
@@ -138,7 +142,7 @@ internal static partial class ScanCommand
         {
             database = KalkanDatabase.Open(context.Paths.DatabasePath);
             engines = EngineSetup.Create(context, database, new EngineSelection(
-                request.UseClamAv, request.UseYara, request.ClamdEndpoint, request.HashDbFiles, request.RuleFiles));
+                request.UseClamAv, request.UseYara, request.ClamdEndpoint, request.HashDbFiles, request.RuleFiles, request.UseHeuristics));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -153,7 +157,12 @@ internal static partial class ScanCommand
                 await context.Error.WriteLineAsync($"Uyarı: {warning}");
             }
 
-            var orchestrator = new ScanOrchestrator(engines.Engines, new StreamingSha256Hasher(), loggerFactory.CreateLogger<ScanOrchestrator>());
+            // Güven katmanı: tehdit adayı dosyaların dijital imzası (Authenticode + Windows katalog) doğrulanır.
+            var orchestrator = new ScanOrchestrator(
+                engines.Engines,
+                new StreamingSha256Hasher(),
+                loggerFactory.CreateLogger<ScanOrchestrator>(),
+                new AuthenticodeTrustProvider());
             try
             {
                 await orchestrator.InitializeAsync(cancellationToken);
@@ -223,6 +232,13 @@ internal static partial class ScanCommand
             if (threat.Verdict != Verdict.Malicious)
             {
                 outcomes[threat.Path] = new ThreatOutcome(ThreatAction.Reported, "şüpheli; otomatik taşınmaz");
+                continue;
+            }
+
+            // İkinci emniyet: güven katmanı zaten Microsoft imzalı dosyayı "şüpheli"ye indirir; yine de asla taşınmaz.
+            if (threat.Trust?.Level == TrustLevel.MicrosoftSigned)
+            {
+                outcomes[threat.Path] = new ThreatOutcome(ThreatAction.Reported, "Microsoft imzalı; otomatik taşınmaz");
                 continue;
             }
 
@@ -373,4 +389,7 @@ internal sealed record ScanRequest(
 
     /// <summary>YARA kullanılsın mı.</summary>
     public bool UseYara { get; init; } = true;
+
+    /// <summary>Sezgisel motor kullanılsın mı.</summary>
+    public bool UseHeuristics { get; init; } = true;
 }

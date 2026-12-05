@@ -2,6 +2,7 @@ using Kalkan.Cli.Output;
 using Kalkan.Core.Engines;
 using Kalkan.Engines.ClamAV;
 using Kalkan.Engines.Hash;
+using Kalkan.Engines.Heuristics;
 using Kalkan.Engines.Yara;
 using Kalkan.Storage;
 using Kalkan.Storage.Signatures;
@@ -14,12 +15,14 @@ namespace Kalkan.Cli.Infrastructure;
 /// <param name="ClamdEndpoint">clamd adresi; <c>null</c> ise <c>KALKAN_CLAMD</c> veya varsayılan 127.0.0.1:3310.</param>
 /// <param name="ExtraHashLists">Yalnızca bu tarama için yüklenecek hash listeleri.</param>
 /// <param name="ExtraRuleFiles">Yalnızca bu tarama için yüklenecek YARA kural dosyaları.</param>
+/// <param name="UseHeuristics">PE sezgisel motoru kullanılsın mı.</param>
 internal sealed record EngineSelection(
     bool UseClamAv = true,
     bool UseYara = true,
     string? ClamdEndpoint = null,
     IReadOnlyList<string>? ExtraHashLists = null,
-    IReadOnlyList<string>? ExtraRuleFiles = null);
+    IReadOnlyList<string>? ExtraRuleFiles = null,
+    bool UseHeuristics = true);
 
 /// <summary>
 /// CLI'nin kullandığı motorları kurar ve ömürlerini yönetir.
@@ -112,6 +115,11 @@ internal sealed class EngineSetup : IDisposable
 
         var hashDatabase = new CompositeHashDatabase(hashSources);
         var engines = new List<IScanEngine> { new HashEngine(hashDatabase) };
+        if (selection.UseHeuristics)
+        {
+            engines.Add(new HeuristicEngine());
+        }
+
         if (clamAv is not null)
         {
             engines.Add(clamAv);
@@ -132,6 +140,7 @@ internal sealed class EngineSetup : IDisposable
         => [.. activeEngines.Select(engine => engine switch
         {
             HashEngine => $"Hash ({DisplayFormat.Number(HashSignatureCount)} imza)",
+            HeuristicEngine => "Sezgisel (PE)",
             ClamAvEngine c => $"ClamAV ({c.Version ?? "?"})",
             YaraEngine y => $"YARA ({DisplayFormat.Number(y.RuleCount)} kural)",
             _ => engine.Name,

@@ -58,7 +58,21 @@ internal static class ConsoleReport
                 output.WriteLine($"{threat.ThreatName} ({DisplayFormat.Verdict(threat.Verdict)})");
                 output.WriteLine($"    Yol     : {threat.Path}");
                 output.WriteLine($"    SHA-256 : {threat.Sha256}");
-                output.WriteLine($"    Motor   : {threat.PrimaryDetection?.EngineName ?? "-"}");
+                output.WriteLine($"    Motor   : {threat.PrimaryDetection?.EngineName ?? string.Join(", ", threat.Findings.Where(f => f.Result.Kind == Core.Engines.EngineResultKind.Suspicious).Select(f => f.EngineName))}");
+                foreach (string reason in threat.Findings.SelectMany(f => f.Result.Reasons ?? []).Take(5))
+                {
+                    output.WriteLine($"    Gerekçe : {reason}");
+                }
+
+                if (threat.Trust is { } trust && trust.Level != Core.Trust.TrustLevel.Unknown)
+                {
+                    output.WriteLine($"    İmza    : {DisplayFormat.Trust(trust)}");
+                }
+
+                if (threat.Note is { } note)
+                {
+                    output.WriteLine($"    Not     : {note}");
+                }
                 ThreatOutcome outcome = outcomes.GetValueOrDefault(threat.Path) ?? new ThreatOutcome(ThreatAction.Reported);
                 output.WriteLine($"    İşlem   : {DisplayFormat.Action(outcome)}");
             }

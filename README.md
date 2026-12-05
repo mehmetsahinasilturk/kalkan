@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 3. Aşama.** Üç motor (SHA-256 hash, ClamAV, YARA-X), şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
+> **Durum: 4. Aşama.** Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -100,8 +100,8 @@ Kendi YARA kurallarını `%LOCALAPPDATA%\Kalkan\rules\yara\*.yar` altına koyabi
 | Seçenek | Açıklama | Varsayılan |
 |---|---|---|
 | `--json` | Makine tarafından okunabilir çıktı | kapalı |
-| `-q, --quarantine` | Zararlıları karantinaya taşı. Şüpheliler ve `C:\Windows` altı taşınmaz | kapalı |
-| `--no-clamav`, `--no-yara` | İlgili motoru kullanma | |
+| `-q, --quarantine` | Zararlıları karantinaya taşı. Şüpheliler, Microsoft imzalı dosyalar ve `C:\Windows` altı taşınmaz | kapalı |
+| `--no-clamav`, `--no-yara`, `--no-heuristic` | İlgili motoru kullanma | |
 | `--clamd ADRES` | clamd adresi; **yalnızca bu bilgisayar** (127.0.0.1, ::1, localhost) kabul edilir | `127.0.0.1:3310` veya `KALKAN_CLAMD` |
 | `--rules DOSYA` | Yalnızca bu tarama için ek YARA kural dosyası (tekrarlanabilir) | |
 | `-t, --threads N` | Paralel taranan dosya sayısı (1-64) | çekirdek/2, 2 ile 8 arası |
@@ -171,7 +171,7 @@ flowchart TB
         H["HashEngine ✅"]
         Y["YaraEngine ✅ (YARA-X P/Invoke)"]
         C["ClamAvEngine ✅"]
-        HE["HeuristicEngine (4. Aşama)"]
+        HE["HeuristicEngine ✅"]
     end
 
     subgraph Sto["Kalkan.Storage ✅"]
@@ -195,7 +195,7 @@ flowchart TB
 | Proje | Sorumluluk | Durum |
 |---|---|---|
 | `Kalkan.Core` | Modeller, `IScanEngine`, dosya gezgini, hash, orkestratör | ✅ |
-| `Kalkan.Engines` | Tarama motorları | ✅ Hash, ClamAV, YARA |
+| `Kalkan.Engines` | Tarama motorları ve Authenticode güven sağlayıcısı | ✅ Hash, ClamAV, YARA, Sezgisel ([ADR 0009](docs/adr/0009-heuristics-and-trust.md)) |
 | `Kalkan.Storage` | SQLite (hash imzaları, geçmiş, karantina dizini), şifreli karantina kasası | ✅ |
 | `Kalkan.Cli` | Komut satırı (`kalkan.exe`) | ✅ |
 | `Kalkan.Tests` | Birim ve entegrasyon testleri (xUnit v3 + Shouldly) | ✅ |
@@ -215,11 +215,12 @@ kök yollar
                  ├─ dosyayı paylaşımlı aç (kullanıcıyı kilitleme)
                  ├─ boyut sınırı
                  ├─ SHA-256: bir kez hesaplanır, tüm motorlarla paylaşılır
-                 ├─ motorlar: ucuzdan pahalıya (Hash → ClamAV / YARA → Sezgisel)
+                 ├─ motorlar: ucuzdan pahalıya (Hash → Sezgisel → ClamAV / YARA)
                  │    • kesin tespitte kalan motorlar atlanır
                  │    • motor başına zaman aşımı, istisna yalıtımı
                  │    • kapsam dışı (ör. sınırı aşan boyut) "taranmadı" olarak ayrı tutulur
                  └─ VerdictAggregator → Temiz / Şüpheli / Zararlı / Atlandı / Hata
+            └─ güven katmanı (yalnızca aday dosyalar): geçerli imzalı şüpheli → Temiz; Microsoft imzalı zararlı → Şüpheli
        └─ (--quarantine) yalnızca Zararlı → QuarantineVault → tarama geçmişi (SQLite)
 ```
 
@@ -247,7 +248,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (3. Aşama)
+## Bilinen sınırlamalar (4. Aşama)
 
 **Güncellemeler elle başlatılır.** `kalkan update` çalıştırılmalı; zamanlanmış otomatik güncelleme 5. Aşamada servisle gelecek.
 
@@ -260,7 +261,8 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 **Diğer eksikler:**
 - Arşiv taraması yalnızca ClamAV'da var: clamd ZIP/RAR/7z içini kendisi açar. Hash ve YARA arşiv içini görmez.
 - Hash önbelleği yok: her tarama tüm dosyaları yeniden okur.
-- Microsoft imzalı dosyalar için güven katmanı (Authenticode) yok; şimdilik yalnızca `C:\Windows` altı karantinadan korunuyor (4. Aşama).
+- Sezgisel motor yalnızca PE dosyalarına bakar ve puanları gerçek dünya verisiyle ayarlanmadı; yanlış pozitif ölçümü şimdilik `C:\Windows\System32` taramasıdır. Çalıntı sertifikayla imzalı zararlı, sezgisel alarmı bastırabilir.
+- İmza doğrulaması çevrimdışıdır (iptal denetimi yok); bu bilinçli bir gizlilik tercihidir.
 - `yara_x_capi.dll` üçüncü taraf ve imzasız; Smart App Control açık makinede engellenebilir.
 - Gerçek zamanlı koruma, arayüz ve zamanlayıcı yok (5. ve 6. Aşamalar).
 - TOCTOU: dosya hash'lendikten sonra ve motorlar yeniden okumadan önce değişebilir. Gerçek zamanlı korumada değişiklik olayı dosyayı yeniden kuyruğa alacak.
@@ -279,7 +281,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 1. ✅ İskelet, hash motoru, CLI, EICAR
 2. ✅ ClamAV + YARA-X, şifreli karantina, SQLite, tarama geçmişi
 3. ✅ Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
-4. Sezgisel analiz ve Authenticode/katalog güven katmanı
+4. ✅ Sezgisel analiz ve Authenticode/katalog güven katmanı
 5. Windows Service, gerçek zamanlı koruma, zamanlayıcı
 6. WPF arayüz, tepsi, bildirimler, sağ tık menüsü
 7. Fidye yazılımı davranış koruması, USB taraması, performans

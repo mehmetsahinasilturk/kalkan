@@ -136,6 +136,26 @@ jobs:
           # Son taramalar bilerek 1 döndürdü; Actions bunu adımın sonucu saymasın.
           exit 0
 
+      # Yanlış pozitif denetimi: gerçek Windows sistem dosyaları (imzalı, katalog imzalı dahil) taranır.
+      # Sezgisel motor + güven katmanı sonrası hiçbir dosya Şüpheli/Zararlı çıkmamalı.
+      - name: Yanlış pozitif denetimi (C:\Windows\System32)
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD "src/Kalkan.Cli/bin/$env:CONFIGURATION/net10.0/kalkan.exe"
+          $env:KALKAN_HOME = Join-Path $env:RUNNER_TEMP 'kalkan-fp'
+          $sys32 = Join-Path $env:WINDIR 'System32'
+          $json = & $kalkan scan $sys32 --json --no-clamav --max-size 64 | Out-String
+          $json | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'fp-report.json') -Encoding utf8
+          $report = $json | ConvertFrom-Json
+          Write-Host "Taranan dosya: $($report.filesScanned); tehdit: $(@($report.threats).Count)"
+          if ($report.filesScanned -lt 1000) { throw "Beklenenden az dosya tarandı ($($report.filesScanned))." }
+          if (@($report.engines) -notcontains 'Heuristic') { throw 'Sezgisel motor çalışmadı.' }
+          if (@($report.threats).Count -gt 0) {
+            $report.threats | Select-Object path, verdict, signature, @{n='reasons';e={$_.reasons -join '; '}} | Format-List | Out-String | Write-Host
+            throw 'System32 üzerinde yanlış pozitif var.'
+          }
+
       - name: Test sonuçlarını yükle
         if: always()
         uses: actions/upload-artifact@v4
@@ -144,6 +164,7 @@ jobs:
           path: |
             TestResults/
             ${{ runner.temp }}/smoke-report.json
+            ${{ runner.temp }}/fp-report.json
             ${{ runner.temp }}/clamd/clamd.log
           if-no-files-found: ignore
           retention-days: 14

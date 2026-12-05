@@ -1,5 +1,6 @@
 using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
+using Kalkan.Core.Trust;
 
 namespace Kalkan.Core.Scanning;
 
@@ -60,5 +61,33 @@ public static class VerdictAggregator
 
         // Hiçbir motor işini bitiremediyse ve en az biri hata verdiyse dosyanın durumu bilinmiyor.
         return !anyCompleted && anyFailed ? Verdict.Error : Verdict.Clean;
+    }
+
+    /// <summary>
+    /// Dijital imza bilgisine göre kararı düzeltir (yanlış pozitif azaltma).
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item><b>Şüpheli</b> (yalnızca puanlı sezgi, kesin tespit yok) + geçerli imza (Microsoft veya başka güvenilir yayıncı)
+    /// → <b>Temiz</b>. Sezgisel uyarıların imzalı yazılımda neredeyse tamamı yanlış pozitiftir.</item>
+    /// <item><b>Zararlı</b> + <b>Microsoft imzalı</b> → <b>Şüpheli</b>. Sistem dosyasına karşı yanlış pozitif riski en yüksek
+    /// senaryodur; dosya raporlanır ama otomatik karantinaya alınmaz.</item>
+    /// <item><b>Zararlı</b> + başka bir yayıncının geçerli imzası → değişmez. Çalınmış sertifikalarla imzalanmış zararlılar vardır.</item>
+    /// <item>İmzasız, geçersiz imzalı veya değerlendirilemeyen dosyalarda karar değişmez.</item>
+    /// </list>
+    /// </remarks>
+    /// <returns>Yeni karar ve (değiştiyse) kullanıcıya gösterilecek açıklama.</returns>
+    public static (Verdict Verdict, string? Note) ApplyTrust(Verdict verdict, FileTrust trust)
+    {
+        ArgumentNullException.ThrowIfNull(trust);
+
+        return (verdict, trust.Level) switch
+        {
+            (Verdict.Suspicious, TrustLevel.MicrosoftSigned or TrustLevel.TrustedPublisher)
+                => (Verdict.Clean, $"Sezgisel uyarı yok sayıldı: geçerli imza ({trust.Publisher ?? "bilinmeyen yayıncı"})."),
+            (Verdict.Malicious, TrustLevel.MicrosoftSigned)
+                => (Verdict.Suspicious, $"Microsoft imzalı dosya ({trust.Publisher}); yanlış pozitif olabilir, otomatik işlem yapılmaz."),
+            _ => (verdict, null),
+        };
     }
 }

@@ -1,0 +1,105 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Kalkan is a personal antivirus for Windows 10/11 x64, written in C# / .NET 10. It runs **next to** Windows Defender as an extra layer. The project is delivered in 8 phases (roadmap in README.md). The user approves each phase before the next one starts, so finish, test and report a phase, then ask before starting the next.
+
+### Non-negotiable product rules (from the user's spec)
+- Never disable Windows Defender or conflict with it. Kalkan never registers itself as an AV in Windows Security Center and never changes security settings.
+- Never permanently delete a file without explicit user confirmation. Detections go to quarantine first, and only when `--quarantine` is given. Only `Malicious` verdicts are moved: `Suspicious` files, files under `C:\Windows` and Microsoft-signed files are only reported.
+- Minimise false positives on system files (`C:\Windows`, Microsoft-signed binaries).
+- Download updates over HTTPS only and verify their integrity (hash or signature).
+- Never send user files or personal data anywhere. Cloud lookups may send only the hash, and only when explicitly enabled in settings.
+- Never use real malware. Tests use EICAR (assembled in memory at runtime, never committed whole) or Kalkan's own harmless test signature (`kalkan testfile`).
+- Language: user-facing text, comments, docs, ADRs and commit messages are in **Turkish**. Identifiers (types, members, files) are in **English**.
+
+## Commands
+
+```powershell
+dotnet build Kalkan.slnx
+dotnet test Kalkan.slnx
+dotnet test Kalkan.slnx --filter "FullyQualifiedName~TrustTests"        # one class
+dotnet test Kalkan.slnx --filter "FullyQualifiedName~HeuristicEngineTests.Packed_writable_code"  # one test
+dotnet run --project src/Kalkan.Cli -- scan <path> [--json] [--quarantine] [--no-clamav] [--no-yara] [--no-heuristic]
+./build/Get-NativeDeps.ps1 [-IncludeClamAV]   # downloads yara_x_capi.dll (+ ClamAV) into /native, pinned SHA-256
+```
+
+- `Directory.Build.props` sets `TreatWarningsAsErrors` and `AnalysisLevel=latest-recommended`, so any analyzer warning (CA1305, CA1720, CA1806, CA1822, …) breaks the build. Fix the warning; don't suppress it.
+- Package versions are central (`Directory.Packages.props`). The solution file is `Kalkan.slnx`.
+- Tests: xUnit v3 (VSTest runner) with Shouldly. Use `TestContext.Current.CancellationToken` and `Assert.SkipUnless` for environment-dependent tests.
+
+### Smart App Control: verify in CI, not locally
+Smart App Control on the dev machine blocks the locally built **unsigned** Kalkan DLLs (error `0x800711C7`), so local test runs may fail to load them (ADR 0006). The authoritative build/test is GitHub Actions (`.github/workflows/ci.yml`, private repo `mehmetsahinasilturk/kalkan`). The usual loop is: build locally to catch compile and analyzer errors, then push and watch CI with `gh run watch`. In Git Bash, `gh` needs `/c/Program Files/GitHub CLI` on PATH. If `KALKAN_SIGN_THUMBPRINT` is set, `Directory.Build.targets` Authenticode-signs outputs in `obj\` before they are copied to `bin\` (docs/signing.md).
+
+### CI jobs
+- `build-test`:
+  - Downloads the native deps and builds Release.
+  - Starts a test `clamd` on 127.0.0.1 whose database holds only the EICAR and harmless test signatures (`build/Start-TestClamd.ps1`).
+  - Runs tests with `KALKAN_REQUIRE_NATIVE=1`, so YARA tests fail instead of being skipped.
+  - Runs a CLI smoke test that checks exit codes, the JSON report and a quarantine/restore round trip.
+- `live-update`: runs a real `kalkan update` against YARA Forge, freshclam and MalwareBazaar. It is `continue-on-error`.
+- `signing-plumbing`: signs with a throwaway self-signed certificate and asserts that the outputs are signed.
+
+### Environment variables
+| Variable | Purpose |
+|---|---|
+| `KALKAN_HOME` | Data directory. Default `%LOCALAPPDATA%\Kalkan`; it holds `kalkan.db`, `quarantine\`, `rules\`, `clamav\db\` and `logs\`. |
+| `KALKAN_CLAMD` | clamd endpoint. Loopback only; real-clamd tests run only when this is set. |
+| `KALKAN_REQUIRE_NATIVE` | When `1`, a missing YARA-X native library fails tests instead of skipping them. |
+| `KALKAN_EICAR_DIR` | Opt-in on-disk EICAR test. Needs a Defender exclusion that the user adds themself. |
+| `KALKAN_ABUSECH_AUTH_KEY` | abuse.ch key. Otherwise the key is stored with DPAPI via `update set-key`. Never log it. |
+| `KALKAN_FRESHCLAM` | Path to the freshclam executable. |
+
+## Architecture
+
+Projects (`src/`):
+- **Kalkan.Core**: models, `IScanEngine`, `FileEnumerator`, hashing, `ScanOrchestrator`, `VerdictAggregator`, and the trust abstractions.
+- **Kalkan.Engines**: the engine implementations and `AuthenticodeTrustProvider`.
+- **Kalkan.Storage**: SQLite via Microsoft.Data.Sqlite. It holds hash signatures, scan history, the quarantine index and update state; schema migrations live in `DatabaseSchema.cs`. It also contains the encrypted `QuarantineVault` (AES-256-CTR, `.kq` files).
+- **Kalkan.Updater**: `SecureDownloader` (HTTPS only), `UpdateRunner`, and the YARA Forge, MalwareBazaar and freshclam sources.
+- **Kalkan.Cli**: the `kalkan.exe` front end.
+
+Later phases add `Kalkan.Service` (phase 5) and `Kalkan.UI` (WPF, phase 6). Placeholder projects are deliberately not created ahead of their phase.
+
+### Scan pipeline (spans Core + Engines + Cli)
+1. `FileEnumerator` → a bounded `Channel<string>` (backpressure) → N consumers.
+2. Each file is opened with shared access, and its SHA-256 is computed **once** and shared by all engines.
+3. Engines run in `EngineCost` order:
+   - Cheap: Hash.
+   - Medium: Heuristic.
+   - Expensive: ClamAV, YARA.
+
+   A definite detection skips the remaining engines. Each engine has its own timeout and exception isolation. Out-of-scope files come back as `EngineResultKind.NotScanned`, not as errors.
+4. `VerdictAggregator.Aggregate`: a `Detected` result → Malicious. Otherwise `Suspicious` scores are summed and compared to a threshold of 60.
+5. Trust layer, applied only to Malicious/Suspicious candidates so clean files never pay for signature checks. `IFileTrustProvider` evaluates the file, then `VerdictAggregator.ApplyTrust` adjusts the verdict:
+   - Suspicious + any valid signature → Clean.
+   - Malicious + Microsoft-signed → Suspicious, keeping the detection name. These files are never auto-quarantined.
+6. `FileScanResult` (verdict, findings, note, trust) is passed to the CLI reports (`ConsoleReport`, `JsonReport`). The JSON schema version stays 1, and changes may only **add** fields.
+
+### Engine notes
+- **Hash**: built-in signatures (EICAR, harmless test signature) cannot be overridden by user lists.
+- **ClamAV** (GPL): runs as a **separate `clamd` process** reached over loopback TCP only, so the GPL does not affect Kalkan's license (ADR 0003). Kalkan does not start clamd itself.
+- **YARA-X 1.25.0**: called through its C API via `LibraryImport` (`Engines/Yara/Native`). Each rule file is compiled in its own namespace, so a broken file drops only itself. Rule metadata: `score`, `severity`, `threat_name`.
+- **Heuristic** (`Engines/Heuristics`): `PeAnalyzer` uses `System.Reflection.PortableExecutable` with bounds-checked import parsing. Rules only add scores, and no single rule should reach 60 on its own. Real System32 files must stay below the threshold.
+- **Trust** (`Engines/Trust`): `WinVerifyTrust` checks the embedded signature first and falls back to the Windows catalog (SHA256, then SHA1). It does no network revocation checks. A file counts as Microsoft-signed when the signer is `O=Microsoft Corporation` and the root name contains "Microsoft Root".
+
+### Updater
+- Every source validates before it activates.
+- YARA Forge rules must compile in YARA-X. `RuleDirectorySwitcher` keeps the previous version as `yara-forge.previous` for `update rollback`.
+- freshclam: updates are detected by comparing a file snapshot before and after the run, and the version is read from the CVD header (not parsed from output text).
+
+### Tests (`tests/Kalkan.Tests`)
+Folders mirror the projects (Core, Engines, Storage, Updater, Cli, Integration). Helpers in `TestSupport`:
+- `FakeEngine` and `FakeClamdServer`
+- `FakeHttpHandler`
+- `TempDirectory`
+- `TestTargets` (in-memory scan targets)
+- `TestSamples` (EICAR assembly, deterministic random bytes)
+- `TestPeBuilder`, which builds synthetic PE32+ images for heuristic tests
+
+CLI tests run in-process.
+
+## Docs
+Design decisions are recorded as ADRs in `docs/adr/`, written in Turkish and numbered (`NNNN-topic.md`). Add an ADR for each significant design choice in a phase. Keep `README.md` (status line, options table, known limitations, roadmap) and `THIRD-PARTY-NOTICES.md` up to date when a phase lands.

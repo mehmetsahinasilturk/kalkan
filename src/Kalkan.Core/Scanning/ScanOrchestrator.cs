@@ -4,6 +4,7 @@ using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
 using Kalkan.Core.Hashing;
 using Kalkan.Core.IO;
+using Kalkan.Core.Trust;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -26,6 +27,7 @@ public sealed partial class ScanOrchestrator
 {
     private readonly IScanEngine[] _allEngines;
     private readonly IFileHasher _hasher;
+    private readonly IFileTrustProvider? _trustProvider;
     private readonly ILogger<ScanOrchestrator> _logger;
     private readonly Lock _initGate = new();
     private readonly List<(string Engine, string Reason)> _disabledEngines = [];
@@ -36,7 +38,15 @@ public sealed partial class ScanOrchestrator
     /// <param name="engines">Kullanılacak motorlar (en az bir tane).</param>
     /// <param name="hasher">SHA-256 hesaplayıcı.</param>
     /// <param name="logger">İsteğe bağlı günlükleyici.</param>
-    public ScanOrchestrator(IEnumerable<IScanEngine> engines, IFileHasher hasher, ILogger<ScanOrchestrator>? logger = null)
+    /// <param name="trustProvider">
+    /// İsteğe bağlı güven katmanı. Yalnızca tehdit adayı (zararlı/şüpheli) disk dosyalarında çağrılır;
+    /// temiz dosyalar için imza doğrulamasının maliyeti ödenmez.
+    /// </param>
+    public ScanOrchestrator(
+        IEnumerable<IScanEngine> engines,
+        IFileHasher hasher,
+        ILogger<ScanOrchestrator>? logger = null,
+        IFileTrustProvider? trustProvider = null)
     {
         ArgumentNullException.ThrowIfNull(engines);
         ArgumentNullException.ThrowIfNull(hasher);
@@ -56,6 +66,7 @@ public sealed partial class ScanOrchestrator
         }
 
         _hasher = hasher;
+        _trustProvider = trustProvider;
         _logger = logger ?? NullLogger<ScanOrchestrator>.Instance;
     }
 
@@ -228,7 +239,19 @@ public sealed partial class ScanOrchestrator
         }
 
         Verdict verdict = VerdictAggregator.Aggregate(findings, options.SuspiciousScoreThreshold);
-        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings);
+        FileTrust? trust = null;
+        string? note = null;
+        if (verdict is Verdict.Malicious or Verdict.Suspicious && _trustProvider is not null && target.FilePath is not null)
+        {
+            trust = _trustProvider.Evaluate(target.FilePath);
+            (verdict, note) = VerdictAggregator.ApplyTrust(verdict, trust);
+            if (note is not null)
+            {
+                LogTrustAdjusted(_logger, target.DisplayPath, verdict, note);
+            }
+        }
+
+        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings, note, trust);
 
         if (verdict is Verdict.Malicious or Verdict.Suspicious)
         {
@@ -380,4 +403,7 @@ public sealed partial class ScanOrchestrator
 
     [LoggerMessage(EventId = 1005, Level = LogLevel.Information, Message = "Tarama bitti: {Files} dosya, {Threats} tehdit, {Skipped} atlanan, süre {Duration}, iptal: {Cancelled}")]
     private static partial void LogScanCompleted(ILogger logger, long files, int threats, long skipped, TimeSpan duration, bool cancelled);
+
+    [LoggerMessage(EventId = 1006, Level = LogLevel.Information, Message = "Güven katmanı kararı düzeltti: {Path} -> {Verdict} ({Note})")]
+    private static partial void LogTrustAdjusted(ILogger logger, string path, Verdict verdict, string note);
 }

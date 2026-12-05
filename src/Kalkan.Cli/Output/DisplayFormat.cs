@@ -68,6 +68,15 @@ internal static class DisplayFormat
         _ => status.ToString(),
     };
 
+    public static string Trust(Core.Trust.FileTrust trust) => trust.Level switch
+    {
+        Core.Trust.TrustLevel.MicrosoftSigned => $"Microsoft imzalı ({trust.Publisher}{(trust.ViaCatalog ? ", katalog" : string.Empty)})",
+        Core.Trust.TrustLevel.TrustedPublisher => $"Geçerli imza: {trust.Publisher ?? "bilinmeyen yayıncı"}{(trust.ViaCatalog ? " (katalog)" : string.Empty)}",
+        Core.Trust.TrustLevel.InvalidSignature => $"GEÇERSİZ imza (dosya imzadan sonra değişmiş olabilir; {trust.Publisher})",
+        Core.Trust.TrustLevel.NotSigned => "İmzasız",
+        _ => "Değerlendirilmedi",
+    };
+
     public static string Timestamp(DateTimeOffset value)
         => value.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Culture);
 
