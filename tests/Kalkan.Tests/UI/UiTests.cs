@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
 using Kalkan.Core.Hashing;
@@ -58,7 +59,7 @@ public sealed class UiTests
         => new(
             path,
             10,
-            Sha256Hash.FromBytes([1, 2, 3]),
+            Sha256Hash.FromBytes(SHA256.HashData([1, 2, 3])),
             verdict,
             [new EngineFinding("Hash", EngineResult.Detected("Kalkan.Test.HarmlessSignature", Severity.High))],
             Trust: new FileTrust(trust));
@@ -329,7 +330,7 @@ public sealed class UiTests
     public async Task Quarantine_delete_requires_confirmation()
     {
         var service = new FakeQuarantine();
-        var item = new QuarantineItem("abcdef0123456789", @"C:\x.exe", Sha256Hash.FromBytes([1]), 1, "T", "Hash", DateTimeOffset.UtcNow, QuarantineStatus.Active, null);
+        var item = new QuarantineItem("abcdef0123456789", @"C:\x.exe", Sha256Hash.FromBytes(SHA256.HashData([1])), 1, "T", "Hash", DateTimeOffset.UtcNow, QuarantineStatus.Active, null);
         service.Items.Add(item);
 
         bool answer = false;

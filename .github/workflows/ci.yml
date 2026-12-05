@@ -328,12 +328,12 @@ jobs:
             dotnet build Kalkan.slnx -c Release
             if ($LASTEXITCODE -ne 0) { throw 'İmzalı derleme başarısız' }
             Assert-Signed 'src/Kalkan.Cli/bin/Release/net10.0'
-            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0'
+            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0-windows'
 
             # Artımlı derleme imzasız kopyayı geri getirmemeli.
             dotnet build Kalkan.slnx -c Release
             if ($LASTEXITCODE -ne 0) { throw 'Artımlı derleme başarısız' }
-            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0'
+            Assert-Signed 'tests/Kalkan.Tests/bin/Release/net10.0-windows'
           }
           finally {
             Remove-Item -Path "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force
