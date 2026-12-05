@@ -136,6 +136,52 @@ jobs:
           # Son taramalar bilerek 1 döndürdü; Actions bunu adımın sonucu saymasın.
           exit 0
 
+      # Servis duman testi: kur, başlat, gerçek zamanlı tespit, duraklat/sürdür, durdur, kaldır.
+      # Runner yönetici olarak çalışır; servis LocalSystem ile %ProgramData%\Kalkan altında çalışır.
+      - name: Servis duman testi (kur, gerçek zamanlı tespit, kaldır)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $kalkan = Join-Path $PWD "src/Kalkan.Cli/bin/$env:CONFIGURATION/net10.0/kalkan.exe"
+          $service = Join-Path $PWD "src/Kalkan.Service/bin/$env:CONFIGURATION/net10.0/kalkan-service.exe"
+          $downloads = Join-Path $env:USERPROFILE 'Downloads'
+          New-Item -ItemType Directory -Force $downloads | Out-Null
+          try {
+            & $kalkan service install --binary $service
+            if ($LASTEXITCODE -ne 0) { throw 'Servis kurulamadı.' }
+            & $kalkan service start
+            if ($LASTEXITCODE -ne 0) { throw 'Servis başlatılamadı.' }
+
+            $up = $false
+            foreach ($i in 1..30) {
+              & $kalkan service status
+              if ($LASTEXITCODE -eq 0) { $up = $true; break }
+              Start-Sleep -Seconds 2
+            }
+            if (-not $up) { throw 'Servis boruya yanıt vermedi.' }
+
+            & $kalkan service pause --minutes 5
+            if ($LASTEXITCODE -ne 0) { throw 'Duraklatma başarısız.' }
+            if (-not ((& $kalkan service status | Out-String) -match 'DURAKLATILDI')) { throw 'Durum duraklatılmış görünmüyor.' }
+            & $kalkan service resume
+            if ($LASTEXITCODE -ne 0) { throw 'Sürdürme başarısız.' }
+
+            # Gerçek zamanlı: izlenen klasöre zararsız test dosyası bırak, olaylarda tespit görünmeli.
+            & $kalkan testfile $downloads
+            $seen = $false
+            foreach ($i in 1..30) {
+              if ((& $kalkan service events | Out-String) -match 'Kalkan\.Test\.HarmlessSignature') { $seen = $true; break }
+              Start-Sleep -Seconds 2
+            }
+            if (-not $seen) { throw 'Gerçek zamanlı tespit olaylarda görünmedi.' }
+            Write-Host 'Servis duman testi başarılı.'
+          }
+          finally {
+            & $kalkan service stop
+            & $kalkan service uninstall
+            Get-Content "$env:ProgramData\Kalkan\logs\kalkan-service-*.log" -ErrorAction SilentlyContinue | Select-Object -Last 60
+          }
+          exit 0
+
       # Yanlış pozitif denetimi: gerçek Windows sistem dosyaları (imzalı, katalog imzalı dahil) taranır.
       # Sezgisel motor + güven katmanı sonrası hiçbir dosya Şüpheli/Zararlı çıkmamalı.
       - name: Yanlış pozitif denetimi (C:\Windows\System32)

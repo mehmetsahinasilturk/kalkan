@@ -1,0 +1,178 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Kalkan.Runtime;
+
+/// <summary>Gerçek zamanlı koruma ayarları.</summary>
+internal sealed record RealtimeSettings
+{
+    /// <summary>Gerçek zamanlı izleme açık mı.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>İzlenecek klasörler. Boşsa her kullanıcının İndirilenler ve Masaüstü klasörleri izlenir.</summary>
+    public IReadOnlyList<string> WatchPaths { get; init; } = [];
+
+    /// <summary>
+    /// Kesin zararlı bulunan dosyalar otomatik karantinaya alınsın mı. Varsayılan kapalıdır:
+    /// kullanıcı açıkça açmadıkça dosyalara dokunulmaz, yalnızca raporlanır.
+    /// </summary>
+    public bool AutoQuarantine { get; init; }
+
+    /// <summary>Bu boyuttan büyük dosyalar gerçek zamanlı taranmaz (MB).</summary>
+    public int MaxFileSizeMegabytes { get; init; } = 100;
+}
+
+/// <summary>Zamanlanmış tarama ayarları.</summary>
+internal sealed record ScheduleSettings
+{
+    /// <summary>Zamanlanmış tarama açık mı.</summary>
+    public bool Enabled { get; init; }
+
+    /// <summary>Yerel saatle başlangıç saati (<c>SS:dd</c>).</summary>
+    public string Time { get; init; } = "03:00";
+
+    /// <summary>Çalışacağı günler; boşsa her gün.</summary>
+    public IReadOnlyList<DayOfWeek> Days { get; init; } = [];
+
+    /// <summary>Taranacak yollar; boşsa kullanıcı profilleri (<c>C:\Users</c>).</summary>
+    public IReadOnlyList<string> Paths { get; init; } = [];
+}
+
+/// <summary>Otomatik güncelleme ayarları.</summary>
+internal sealed record UpdateSettings
+{
+    /// <summary>Servis imza ve kuralları kendiliğinden güncellesin mi.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Güncellemeler arası saat (1-168).</summary>
+    public int IntervalHours { get; init; } = 24;
+}
+
+/// <summary>Servisin kalıcı ayarları (<c>settings.json</c>).</summary>
+internal sealed record KalkanSettings
+{
+    /// <summary>Ayar dosyasının şema sürümü.</summary>
+    public int Version { get; init; } = 1;
+
+    /// <summary>Gerçek zamanlı koruma.</summary>
+    public RealtimeSettings Realtime { get; init; } = new();
+
+    /// <summary>Zamanlanmış tarama.</summary>
+    public ScheduleSettings Schedule { get; init; } = new();
+
+    /// <summary>Güncellemeler.</summary>
+    public UpdateSettings Updates { get; init; } = new();
+
+    /// <summary>Hiç taranmayacak klasörler.</summary>
+    public IReadOnlyList<string> ExcludePaths { get; init; } = [];
+
+    /// <summary>Hiç taranmayacak uzantılar (<c>.iso</c> gibi).</summary>
+    public IReadOnlyList<string> ExcludeExtensions { get; init; } = [];
+
+    /// <summary>Zamanlanmış saati ayrıştırır.</summary>
+    [JsonIgnore]
+    public TimeOnly ScheduleTime => TimeOnly.ParseExact(Schedule.Time, "HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>Geçersiz alanların açıklamalarını döndürür; boşsa ayarlar geçerlidir.</summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (!TimeOnly.TryParseExact(Schedule.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            errors.Add($"Zamanlanmış tarama saati 'SS:dd' biçiminde olmalı: '{Schedule.Time}'.");
+        }
+
+        if (Updates.IntervalHours is < 1 or > 168)
+        {
+            errors.Add("Güncelleme aralığı 1 ile 168 saat arasında olmalı.");
+        }
+
+        if (Realtime.MaxFileSizeMegabytes is < 1 or > 4096)
+        {
+            errors.Add("Gerçek zamanlı en büyük dosya boyutu 1 ile 4096 MB arasında olmalı.");
+        }
+
+        foreach (string path in Realtime.WatchPaths.Concat(Schedule.Paths).Concat(ExcludePaths))
+        {
+            if (!Path.IsPathFullyQualified(path))
+            {
+                errors.Add($"Yol tam (mutlak) olmalı: '{path}'.");
+            }
+        }
+
+        foreach (string extension in ExcludeExtensions)
+        {
+            if (!extension.StartsWith('.') || extension.Length < 2)
+            {
+                errors.Add($"Uzantı '.' ile başlamalı: '{extension}'.");
+            }
+        }
+
+        return errors;
+    }
+}
+
+/// <summary>Ayar dosyasını okur ve yazar.</summary>
+internal static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    /// <summary>JSON metnini ayarlara çevirir.</summary>
+    /// <exception cref="InvalidDataException">Metin ayrıştırılamıyor veya ayarlar geçersizse.</exception>
+    public static KalkanSettings Parse(string json)
+    {
+        KalkanSettings? settings;
+        try
+        {
+            settings = JsonSerializer.Deserialize<KalkanSettings>(json, Options);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("Ayar dosyası okunamadı: " + ex.Message, ex);
+        }
+
+        if (settings is null)
+        {
+            throw new InvalidDataException("Ayar dosyası boş.");
+        }
+
+        IReadOnlyList<string> errors = settings.Validate();
+        if (errors.Count > 0)
+        {
+            throw new InvalidDataException(string.Join(" ", errors));
+        }
+
+        return settings;
+    }
+
+    /// <summary>Ayarları JSON metnine çevirir.</summary>
+    public static string Serialize(KalkanSettings settings) => JsonSerializer.Serialize(settings, Options);
+
+    /// <summary>Dosyadan okur; dosya yoksa varsayılanları döndürür.</summary>
+    /// <exception cref="InvalidDataException">Dosya bozuk veya geçersizse (sessizce varsayılana dönülmez).</exception>
+    public static KalkanSettings Load(string path)
+        => File.Exists(path) ? Parse(File.ReadAllText(path)) : new KalkanSettings();
+
+    /// <summary>Ayarları atomik olarak (geçici dosya + taşıma) yazar.</summary>
+    public static void Save(string path, KalkanSettings settings)
+    {
+        IReadOnlyList<string> errors = settings.Validate();
+        if (errors.Count > 0)
+        {
+            throw new InvalidDataException(string.Join(" ", errors));
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temp = path + ".tmp";
+        File.WriteAllText(temp, Serialize(settings));
+        File.Move(temp, path, overwrite: true);
+    }
+}

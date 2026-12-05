@@ -21,6 +21,8 @@
     <ProjectReference Include="..\..\src\Kalkan.Storage\Kalkan.Storage.csproj" />
     <ProjectReference Include="..\..\src\Kalkan.Updater\Kalkan.Updater.csproj" />
     <ProjectReference Include="..\..\src\Kalkan.Cli\Kalkan.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Kalkan.Runtime\Kalkan.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Kalkan.Service\Kalkan.Service.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +34,7 @@
   <ItemGroup>
     <Using Include="Shouldly" />
     <Using Include="Xunit" />
+    <Using Include="Kalkan.Runtime" />
   </ItemGroup>
 
 </Project>

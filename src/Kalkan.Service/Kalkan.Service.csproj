@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>kalkan-service</AssemblyName>
+    <RootNamespace>Kalkan.Service</RootNamespace>
+    <Description>Kalkan Windows servisi: gerçek zamanlı koruma, zamanlanmış tarama ve otomatik güncelleme.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+    <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
+    <ProjectReference Include="..\Kalkan.Updater\Kalkan.Updater.csproj" />
+    <ProjectReference Include="..\Kalkan.Runtime\Kalkan.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

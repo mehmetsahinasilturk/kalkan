@@ -2,7 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/Kalkan.Cli/Kalkan.Cli.csproj" />
     <Project Path="src/Kalkan.Core/Kalkan.Core.csproj" />
+    <Project Path="src/Kalkan.Runtime/Kalkan.Runtime.csproj" />
     <Project Path="src/Kalkan.Engines/Kalkan.Engines.csproj" />
+    <Project Path="src/Kalkan.Service/Kalkan.Service.csproj" />
     <Project Path="src/Kalkan.Storage/Kalkan.Storage.csproj" />
     <Project Path="src/Kalkan.Updater/Kalkan.Updater.csproj" />
   </Folder>

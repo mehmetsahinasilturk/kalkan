@@ -1,3 +1,5 @@
+using Kalkan.Runtime;
+
 namespace Kalkan.Cli.Infrastructure;
 
 /// <summary>
@@ -32,6 +34,9 @@ internal sealed class CliContext
 
     /// <summary>Dış süreç çalıştırıcı (freshclam); <c>null</c> ise gerçek süreç.</summary>
     public Updater.ClamAV.IProcessRunner? ProcessRunner { get; init; }
+
+    /// <summary>Servis boru adı (testlerde değiştirilir).</summary>
+    public string ServicePipeName { get; init; } = Runtime.Ipc.ServiceClient.DefaultPipeName;
 
     /// <summary>Gerçek konsola bağlı varsayılan bağlam.</summary>
     public static CliContext CreateDefault() => new()

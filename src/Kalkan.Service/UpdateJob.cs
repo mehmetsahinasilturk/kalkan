@@ -1,0 +1,47 @@
+using Kalkan.Engines.ClamAV;
+using Kalkan.Runtime;
+using Kalkan.Runtime.Ipc;
+using Kalkan.Storage.Signatures;
+using Kalkan.Storage.Updates;
+using Kalkan.Updater;
+using Kalkan.Updater.AbuseCh;
+using Kalkan.Updater.ClamAV;
+using Kalkan.Updater.Yara;
+using Microsoft.Extensions.Logging;
+
+namespace Kalkan.Service;
+
+/// <summary>Güncelleme işi: <c>kalkan update</c> ile aynı kaynaklar ve aynı doğrulama kuralları.</summary>
+internal interface IUpdateJob
+{
+    /// <summary>Güncellemeyi çalıştırır; aktif edilen yeni içerik varsa <c>true</c> döner.</summary>
+    Task<bool> RunAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>Gerçek güncelleme işi.</summary>
+internal sealed class UpdateJob(ProtectionCore core, AppPaths paths, ILoggerFactory loggerFactory, Func<string, string?> environment) : IUpdateJob
+{
+    /// <inheritdoc/>
+    public async Task<bool> RunAsync(CancellationToken cancellationToken)
+    {
+        string? endpoint = environment(EngineSetup.ClamdVariable);
+        var clamd = new ClamdClient(string.IsNullOrWhiteSpace(endpoint) ? new ClamdOptions() : ClamdOptions.Parse(endpoint));
+
+        using var downloader = new SecureDownloader(paths.UpdateStagingDirectory);
+        var keyStore = new AbuseChKeyStore(paths.AbuseChKeyPath, environment);
+        IUpdateSource[] sources =
+        [
+            new YaraForgeSource(downloader, new RuleDirectorySwitcher(paths.ManagedYaraDirectory), YaraForgePackage.Core),
+            new MalwareBazaarSource(downloader, new HashSignatureStore(core.Database), keyStore.Get),
+            new FreshclamSource(FreshclamSource.Locate(environment), paths.ClamAvDatabaseDirectory, new ProcessRunner(), clamd),
+        ];
+
+        var runner = new UpdateRunner(new UpdateStateStore(core.Database), loggerFactory.CreateLogger("Kalkan.Updater"));
+        IReadOnlyList<(string Source, UpdateOutcome Outcome)> results = await runner.RunAsync(sources, false, cancellationToken);
+
+        bool changed = results.Any(r => r.Outcome.Status == UpdateStatus.Updated);
+        string summary = string.Join("; ", results.Select(r => $"{r.Source}: {r.Outcome.Status}"));
+        core.Events.Add(new ProtectionEvent(DateTimeOffset.UtcNow, "update", Detail: summary));
+        return changed;
+    }
+}

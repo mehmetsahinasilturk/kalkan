@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Kalkan.Cli.Infrastructure;
+using Kalkan.Runtime;
 using Kalkan.Core.Engines;
 using Kalkan.Storage;
 
@@ -32,7 +33,7 @@ internal static class EnginesCommand
         EngineSetup setup;
         try
         {
-            setup = EngineSetup.Create(context, database, new EngineSelection(ClamdEndpoint: clamdEndpoint));
+            setup = EngineSetup.Create(context.Paths, context.GetEnvironmentVariable, database, new EngineSelection(ClamdEndpoint: clamdEndpoint));
         }
         catch (ArgumentException ex)
         {

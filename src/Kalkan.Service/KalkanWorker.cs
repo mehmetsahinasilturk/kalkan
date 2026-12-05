@@ -1,0 +1,147 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Kalkan.Runtime;
+using Kalkan.Runtime.Ipc;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Kalkan.Service;
+
+/// <summary>Servis ana işi: çekirdeği başlatır, izleyiciyi, zamanlayıcıyı ve boru sunucusunu bağlar.</summary>
+internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory loggerFactory) : BackgroundService
+{
+    private readonly ILogger _logger = loggerFactory.CreateLogger<KalkanWorker>();
+    private readonly Lock _monitorGate = new();
+    private ProtectionCore? _core;
+    private RealtimeMonitor? _monitor;
+
+    /// <inheritdoc/>
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            DataDirectorySecurity.Protect(paths, _logger);
+            KalkanSettings settings;
+            try
+            {
+                settings = SettingsStore.Load(paths.SettingsPath);
+            }
+            catch (InvalidDataException ex)
+            {
+                // Bozuk ayar dosyası korumayı kapatmamalı: varsayılanlarla devam, dosya olduğu gibi bırakılır.
+                LogSettingsInvalid(_logger, ex.Message);
+                settings = new KalkanSettings();
+            }
+
+            using var core = new ProtectionCore(paths, settings, loggerFactory);
+            _core = core;
+            await core.InitializeAsync(stoppingToken);
+
+            var update = new UpdateJob(core, paths, loggerFactory, Environment.GetEnvironmentVariable);
+            var maintenance = new MaintenanceWorker(core, update, loggerFactory.CreateLogger<MaintenanceWorker>());
+            core.DroppedEvents = () => _monitor?.DroppedEvents ?? 0;
+            core.WatchedPaths = () => _monitor?.WatchedPaths ?? [];
+            RestartMonitor(core);
+
+            using var pipe = new PipeServer(
+                core,
+                maintenance.StartManualScan,
+                maintenance.StartUpdate,
+                async newSettings =>
+                {
+                    SettingsStore.Save(paths.SettingsPath, newSettings);
+                    core.ApplySettings(newSettings);
+                    RestartMonitor(core);
+                    await Task.CompletedTask;
+                },
+                loggerFactory.CreateLogger<PipeServer>());
+            pipe.Start();
+            string engines = string.Join(", ", core.EngineDescriptions);
+            LogStarted(_logger, engines);
+
+            await maintenance.RunAsync(TimeSpan.FromSeconds(30), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal durdurma.
+        }
+        finally
+        {
+            lock (_monitorGate)
+            {
+                _monitor?.Dispose();
+                _monitor = null;
+            }
+        }
+    }
+
+    private void RestartMonitor(ProtectionCore core)
+    {
+        lock (_monitorGate)
+        {
+            _monitor?.Dispose();
+            _monitor = null;
+            if (!core.Settings.Realtime.Enabled)
+            {
+                return;
+            }
+
+            var monitor = new RealtimeMonitor(
+                core,
+                new RealtimeOptions { Paths = ScheduleCalculator.WatchRoots(core.Settings.Realtime), IsExcluded = core.IsExcluded },
+                logger: loggerFactory.CreateLogger<RealtimeMonitor>());
+            monitor.Start();
+            _monitor = monitor;
+            string watched = string.Join(", ", monitor.WatchedPaths);
+            LogWatching(_logger, watched);
+        }
+    }
+
+    [LoggerMessage(EventId = 3401, Level = LogLevel.Information, Message = "Kalkan servisi başladı. Motorlar: {Engines}")]
+    private static partial void LogStarted(ILogger logger, string engines);
+
+    [LoggerMessage(EventId = 3402, Level = LogLevel.Information, Message = "Gerçek zamanlı izleme: {Paths}")]
+    private static partial void LogWatching(ILogger logger, string paths);
+
+    [LoggerMessage(EventId = 3403, Level = LogLevel.Error, Message = "Ayar dosyası geçersiz, varsayılanlar kullanılıyor: {Reason}")]
+    private static partial void LogSettingsInvalid(ILogger logger, string reason);
+}
+
+/// <summary>Servis veri klasörünün ACL'i: yalnızca SYSTEM ve Yöneticiler (karantina ve imzalara kurcalamaya karşı).</summary>
+internal static partial class DataDirectorySecurity
+{
+    /// <summary>Klasör <c>%ProgramData%\Kalkan</c> ise erişimi kısıtlar. <c>KALKAN_HOME</c> ile verilen özel kökler değiştirilmez.</summary>
+    public static void Protect(AppPaths paths, ILogger logger)
+    {
+        string expected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Kalkan");
+        Directory.CreateDirectory(paths.Root);
+        if (!string.Equals(Path.GetFullPath(paths.Root), expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            var security = new DirectorySecurity();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (WellKnownSidType sid in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
+            {
+                security.AddAccessRule(new FileSystemAccessRule(
+                    new SecurityIdentifier(sid, null),
+                    FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+            }
+
+            new DirectoryInfo(paths.Root).SetAccessControl(security);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException)
+        {
+            LogAclFailed(logger, ex.Message);
+        }
+    }
+
+    [LoggerMessage(EventId = 3410, Level = LogLevel.Error, Message = "Veri klasörü ACL'i ayarlanamadı: {Reason}")]
+    private static partial void LogAclFailed(ILogger logger, string reason);
+}

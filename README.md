@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 4. Aşama.** Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
+> **Durum: 5. Aşama.** Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme eklendi. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -134,6 +134,25 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855;Win.Trojan.Orne
 - Ad verilmezse `Kalkan.Hash.KnownMalware`, seviye verilmezse `High` kullanılır.
 - Yerleşik imzalar (EICAR ve test imzası) kullanıcı listeleriyle ezilemez.
 
+### Servis (gerçek zamanlı koruma)
+
+```powershell
+# Yönetici PowerShell ile:
+kalkan service install      # kalkan-service.exe'yi (kalkan.exe'nin yanında) otomatik başlayan servis olarak kurar
+kalkan service start
+kalkan service status       # durum, izlenen klasörler, sayaçlar, sonraki tarama/güncelleme
+kalkan service events -n 50 # son tehdit/tarama/güncelleme olayları
+kalkan service pause --minutes 30   # süreli duraklat (en çok 1440); süre dolunca kendiliğinden sürer
+kalkan service resume
+kalkan service scan C:\Users\ben\Downloads
+kalkan service update
+kalkan service settings     # geçerli ayarlar (JSON)
+kalkan service stop
+kalkan service uninstall    # veri klasörü silinmez
+```
+
+Servis varsayılan olarak her kullanıcının İndirilenler ve Masaüstü klasörlerini izler. Ayarlar `%ProgramData%\Kalkan\settings.json` dosyasındadır (izlenen yollar, istisnalar, zamanlanmış tarama saati ve günleri, güncelleme aralığı). Otomatik karantina **varsayılan kapalıdır**: açılmadıkça tehditler yalnızca raporlanır. Durum ve olayları herkes okuyabilir; duraklatma, tarama, güncelleme ve ayar değişikliği yükseltilmiş yönetici ister.
+
 ### Veri klasörleri
 
 `%LOCALAPPDATA%\Kalkan` (`KALKAN_HOME` ortam değişkeniyle değiştirilebilir):
@@ -146,7 +165,7 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855;Win.Trojan.Orne
 - `secretsbusech.key`: DPAPI ile şifrelenmiş abuse.ch Auth-Key
 - `logs\kalkan-cli-YYYYMMDD.log`: günlükler. Günlük döner, 10 MB'ta bölünür, 14 dosya saklanır.
 
-5. Aşamada (Windows Service) bu veriler ACL ile korunan `%ProgramData%\Kalkan` altına taşınacak.
+CLI verisi kullanıcıya özeldir. Windows servisi verisini ACL ile korunan `%ProgramData%\Kalkan` altında tutar (yalnızca SYSTEM ve Yöneticiler; [ADR 0010](docs/adr/0010-windows-service.md)).
 
 ---
 
@@ -200,7 +219,8 @@ flowchart TB
 | `Kalkan.Cli` | Komut satırı (`kalkan.exe`) | ✅ |
 | `Kalkan.Tests` | Birim ve entegrasyon testleri (xUnit v3 + Shouldly) | ✅ |
 | `Kalkan.Updater` | İmza/kural güncellemeleri: YARA Forge, MalwareBazaar, freshclam ([ADR 0008](docs/adr/0008-updater.md)) | ✅ |
-| `Kalkan.Service` | Windows Service | 5. Aşama |
+| `Kalkan.Runtime` | CLI ve servisin ortak kodu: yollar, motor kurulumu, ayarlar, IPC sözleşmesi | ✅ |
+| `Kalkan.Service` | Windows servisi: gerçek zamanlı izleme, zamanlayıcı, otomatik güncelleme, boru sunucusu ([ADR 0010](docs/adr/0010-windows-service.md)) | ✅ |
 | `Kalkan.UI` | WPF arayüz | 6. Aşama |
 
 Boş "yer tutucu" projeler bilerek oluşturulmadı. Her proje, kodu yazıldığı aşamada eklenecek.
@@ -248,15 +268,15 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (4. Aşama)
+## Bilinen sınırlamalar (5. Aşama)
 
-**Güncellemeler elle başlatılır.** `kalkan update` çalıştırılmalı; zamanlanmış otomatik güncelleme 5. Aşamada servisle gelecek.
+**Güncellemeler.** Servis kuruluysa otomatik güncellenir (varsayılan 24 saat); servis yoksa `kalkan update` elle çalıştırılır.
 
 **MalwareBazaar için Auth-Key gerekir.** abuse.ch'nin ücretsiz anahtarı (https://auth.abuse.ch) olmadan bu kaynak atlanır. CSV biçimi gerçek bir anahtarla henüz doğrulanmadı (ayrıştırıcı başlıktan sütun bulur; bkz. ADR 0008).
 
-**ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; freshclam'in indirdiği veritabanıyla (`clamav\db`) clamd'yi kullanıcı başlatır. Servis (5. Aşama) bunu yönetecek.
+**ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; freshclam'in indirdiği veritabanıyla (`clamav\db`) clamd'yi kullanıcı başlatır. Servis de başlatmaz.
 
-**Karantina şifrelemesi gizlilik için değil.** AES anahtarı veritabanında durur; amaç dosyayı çalıştırılamaz ve tanınamaz hale getirmek. Kasa 5. Aşamada ACL korumalı `%ProgramData%` altına taşınacak.
+**Karantina şifrelemesi gizlilik için değil.** AES anahtarı veritabanında durur; amaç dosyayı çalıştırılamaz ve tanınamaz hale getirmek. Servis kasası ACL korumalı `%ProgramData%\Kalkan` altındadır; CLI kasası kullanıcı klasöründedir.
 
 **Diğer eksikler:**
 - Arşiv taraması yalnızca ClamAV'da var: clamd ZIP/RAR/7z içini kendisi açar. Hash ve YARA arşiv içini görmez.
@@ -264,9 +284,9 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 - Sezgisel motor yalnızca PE dosyalarına bakar ve puanları gerçek dünya verisiyle ayarlanmadı; yanlış pozitif ölçümü şimdilik `C:\Windows\System32` taramasıdır. Çalıntı sertifikayla imzalı zararlı, sezgisel alarmı bastırabilir.
 - İmza doğrulaması çevrimdışıdır (iptal denetimi yok); bu bilinçli bir gizlilik tercihidir.
 - `yara_x_capi.dll` üçüncü taraf ve imzasız; Smart App Control açık makinede engellenebilir.
-- Gerçek zamanlı koruma, arayüz ve zamanlayıcı yok (5. ve 6. Aşamalar).
-- TOCTOU: dosya hash'lendikten sonra ve motorlar yeniden okumadan önce değişebilir. Gerçek zamanlı korumada değişiklik olayı dosyayı yeniden kuyruğa alacak.
-- Veri klasörü kullanıcıya özel ve ACL korumasız (`%LOCALAPPDATA%`). 5. Aşamada `%ProgramData%` + ACL.
+- Arayüz yok (6. Aşama). Gerçek zamanlı koruma olaydan sonra tepki verir; önceden engelleme yapılamaz.
+- Otomatik karantina varsayılan kapalıdır (`AutoQuarantine`); kapalıyken servis yalnızca raporlar.
+- TOCTOU: dosya hash'lendikten sonra ve motorlar yeniden okumadan önce değişebilir. Gerçek zamanlı korumada değişiklik olayı dosyayı yeniden kuyruğa alır.
 
 ### Ticari ürünlere göre yapısal farklar (tüm aşamalar için)
 
@@ -282,7 +302,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 2. ✅ ClamAV + YARA-X, şifreli karantina, SQLite, tarama geçmişi
 3. ✅ Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
 4. ✅ Sezgisel analiz ve Authenticode/katalog güven katmanı
-5. Windows Service, gerçek zamanlı koruma, zamanlayıcı
+5. ✅ Windows Service, gerçek zamanlı koruma, zamanlayıcı
 6. WPF arayüz, tepsi, bildirimler, sağ tık menüsü
 7. Fidye yazılımı davranış koruması, USB taraması, performans
 8. Kurulum paketi, kod imzalama, kendi kendini güncelleme

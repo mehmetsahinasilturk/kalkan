@@ -12,6 +12,7 @@
     <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
     <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
     <ProjectReference Include="..\Kalkan.Updater\Kalkan.Updater.csproj" />
+    <ProjectReference Include="..\Kalkan.Runtime\Kalkan.Runtime.csproj" />
   </ItemGroup>
 
   <!-- Kalkan yalnızca Windows içindir; DPAPI gibi Windows API'leri kullanan çağrılar için platform çözümleyicisini bilgilendirir. -->

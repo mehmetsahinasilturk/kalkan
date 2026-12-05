@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Kalkan.Runtime</RootNamespace>
+    <Description>Kalkan ortak çalışma katmanı: veri yolları, ayarlar ve motor kurulumu (CLI ve servis paylaşır).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+    <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="kalkan" />
+    <InternalsVisibleTo Include="kalkan-service" />
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

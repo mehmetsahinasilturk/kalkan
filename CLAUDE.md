@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Kalkan is a personal antivirus for Windows 10/11 x64, written in C# / .NET 10. It runs **next to** Windows Defender as an extra layer. The project is delivered in 8 phases (roadmap in README.md). The user approves each phase before the next one starts, so finish, test and report a phase, then ask before starting the next.
+Kalkan is a personal antivirus for Windows 10/11 x64, written in C# / .NET 10. It runs **next to** Windows Defender as an extra layer. The project is delivered in 8 phases (roadmap in README.md). The user has authorised continuing automatically: finish, test and report each phase (in Turkish), then start the next without asking, until all 8 are done.
 
 ### Non-negotiable product rules (from the user's spec)
 - Never disable Windows Defender or conflict with it. Kalkan never registers itself as an AV in Windows Security Center and never changes security settings.
@@ -39,13 +39,14 @@ Smart App Control on the dev machine blocks the locally built **unsigned** Kalka
   - Starts a test `clamd` on 127.0.0.1 whose database holds only the EICAR and harmless test signatures (`build/Start-TestClamd.ps1`).
   - Runs tests with `KALKAN_REQUIRE_NATIVE=1`, so YARA tests fail instead of being skipped.
   - Runs a CLI smoke test that checks exit codes, the JSON report and a quarantine/restore round trip.
+  - Runs a service smoke test: install, start, pause/resume, real-time detection of a harmless test file dropped in Downloads, stop, uninstall.
 - `live-update`: runs a real `kalkan update` against YARA Forge, freshclam and MalwareBazaar. It is `continue-on-error`.
 - `signing-plumbing`: signs with a throwaway self-signed certificate and asserts that the outputs are signed.
 
 ### Environment variables
 | Variable | Purpose |
 |---|---|
-| `KALKAN_HOME` | Data directory. Default `%LOCALAPPDATA%\Kalkan`; it holds `kalkan.db`, `quarantine\`, `rules\`, `clamav\db\` and `logs\`. |
+| `KALKAN_HOME` | Data directory. Default `%LOCALAPPDATA%\Kalkan` for the CLI and `%ProgramData%\Kalkan` (SYSTEM + Administrators ACL) for the service; it holds `settings.json` (service only), `kalkan.db`, `quarantine\`, `rules\`, `clamav\db\` and `logs\`. |
 | `KALKAN_CLAMD` | clamd endpoint. Loopback only; real-clamd tests run only when this is set. |
 | `KALKAN_REQUIRE_NATIVE` | When `1`, a missing YARA-X native library fails tests instead of skipping them. |
 | `KALKAN_EICAR_DIR` | Opt-in on-disk EICAR test. Needs a Defender exclusion that the user adds themself. |
@@ -59,9 +60,11 @@ Projects (`src/`):
 - **Kalkan.Engines**: the engine implementations and `AuthenticodeTrustProvider`.
 - **Kalkan.Storage**: SQLite via Microsoft.Data.Sqlite. It holds hash signatures, scan history, the quarantine index and update state; schema migrations live in `DatabaseSchema.cs`. It also contains the encrypted `QuarantineVault` (AES-256-CTR, `.kq` files).
 - **Kalkan.Updater**: `SecureDownloader` (HTTPS only), `UpdateRunner`, and the YARA Forge, MalwareBazaar and freshclam sources.
-- **Kalkan.Cli**: the `kalkan.exe` front end.
+- **Kalkan.Runtime**: code shared by CLI and service (internal; visible to `kalkan`, `kalkan-service`, tests): `AppPaths`, `EngineSetup`, `KalkanSettings`/`SettingsStore`, `QuarantinePolicy`, and the IPC contract (`Ipc/`: `ServiceClient`, `IpcRequest/Response`).
+- **Kalkan.Service**: `kalkan-service.exe` (LocalSystem Windows service): `ProtectionCore` (engines, pause, scans, event log), `RealtimeMonitor` (FileSystemWatcher + debounce + bounded queue), `MaintenanceWorker` (scheduled scan, auto update), `PipeServer` (named pipe `kalkan-service`, JSON lines; read commands open to all, pause/resume/scan/update/set-settings need an elevated admin, Network SID denied), `UpdateJob`. `AutoQuarantine` defaults to false; pause is time-limited. See ADR 0010.
+- **Kalkan.Cli**: the `kalkan.exe` front end; `kalkan service ...` installs the service via `sc.exe` and talks to it over the pipe.
 
-Later phases add `Kalkan.Service` (phase 5) and `Kalkan.UI` (WPF, phase 6). Placeholder projects are deliberately not created ahead of their phase.
+Later phases add `Kalkan.UI` (WPF, phase 6). Placeholder projects are deliberately not created ahead of their phase.
 
 ### Scan pipeline (spans Core + Engines + Cli)
 1. `FileEnumerator` → a bounded `Channel<string>` (backpressure) → N consumers.

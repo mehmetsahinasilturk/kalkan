@@ -3,6 +3,7 @@ using System.Text.Json;
 using Kalkan.Cli;
 using Kalkan.Cli.Commands;
 using Kalkan.Cli.Infrastructure;
+using Kalkan.Runtime;
 using Kalkan.Core.Hashing;
 using Kalkan.Engines.Hash;
 using Kalkan.Tests.TestSupport;

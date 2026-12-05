@@ -1,4 +1,3 @@
-using Kalkan.Cli.Output;
 using Kalkan.Core.Engines;
 using Kalkan.Engines.ClamAV;
 using Kalkan.Engines.Hash;
@@ -7,7 +6,7 @@ using Kalkan.Engines.Yara;
 using Kalkan.Storage;
 using Kalkan.Storage.Signatures;
 
-namespace Kalkan.Cli.Infrastructure;
+namespace Kalkan.Runtime;
 
 /// <summary>Hangi motorların hangi ayarlarla kurulacağı.</summary>
 /// <param name="UseClamAv">ClamAV motoru denensin mi.</param>
@@ -71,9 +70,10 @@ internal sealed class EngineSetup : IDisposable
 
     /// <summary>Motorları kurar.</summary>
     /// <exception cref="ArgumentException">clamd adresi geçersiz veya loopback değilse.</exception>
-    public static EngineSetup Create(CliContext context, KalkanDatabase database, EngineSelection selection)
+    public static EngineSetup Create(AppPaths paths, Func<string, string?> getEnvironmentVariable, KalkanDatabase database, EngineSelection selection)
     {
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(selection);
 
@@ -83,7 +83,7 @@ internal sealed class EngineSetup : IDisposable
         ClamAvEngine? clamAv = null;
         if (selection.UseClamAv)
         {
-            string? endpoint = selection.ClamdEndpoint ?? context.GetEnvironmentVariable(ClamdVariable);
+            string? endpoint = selection.ClamdEndpoint ?? getEnvironmentVariable(ClamdVariable);
             ClamdOptions options = string.IsNullOrWhiteSpace(endpoint) ? new ClamdOptions() : ClamdOptions.Parse(endpoint);
             clamAv = new ClamAvEngine(new ClamdClient(options));
         }
@@ -128,7 +128,7 @@ internal sealed class EngineSetup : IDisposable
         YaraEngine? yara = null;
         if (selection.UseYara)
         {
-            yara = new YaraEngine(LoadYaraSources(context.Paths, selection.ExtraRuleFiles ?? [], warnings));
+            yara = new YaraEngine(LoadYaraSources(paths, selection.ExtraRuleFiles ?? [], warnings));
             engines.Add(yara);
         }
 
@@ -139,12 +139,14 @@ internal sealed class EngineSetup : IDisposable
     public IReadOnlyList<string> Describe(IEnumerable<IScanEngine> activeEngines)
         => [.. activeEngines.Select(engine => engine switch
         {
-            HashEngine => $"Hash ({DisplayFormat.Number(HashSignatureCount)} imza)",
+            HashEngine => $"Hash ({Number(HashSignatureCount)} imza)",
             HeuristicEngine => "Sezgisel (PE)",
             ClamAvEngine c => $"ClamAV ({c.Version ?? "?"})",
-            YaraEngine y => $"YARA ({DisplayFormat.Number(y.RuleCount)} kural)",
+            YaraEngine y => $"YARA ({Number(y.RuleCount)} kural)",
             _ => engine.Name,
         })];
+
+    private static string Number(long value) => value.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
     /// <inheritdoc/>
     public void Dispose()

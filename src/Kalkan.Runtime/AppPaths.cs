@@ -1,11 +1,11 @@
-namespace Kalkan.Cli.Infrastructure;
+namespace Kalkan.Runtime;
 
 /// <summary>
 /// Kalkan'ın veri klasörleri.
 /// </summary>
 /// <remarks>
 /// Servis olmadığı sürece veriler kullanıcıya özel <c>%LOCALAPPDATA%\Kalkan</c> altında tutulur.
-/// 5. Aşamada (Windows Service) veritabanı, kurallar ve karantina ACL ile korunan <c>%ProgramData%\Kalkan</c>'a taşınacak.
+/// Windows servisi ACL ile korunan <c>%ProgramData%\Kalkan</c> kullanır (<see cref="ForService"/>).
 /// <c>KALKAN_HOME</c> ortam değişkeni kökü değiştirir (testler ve taşınabilir kullanım için).
 /// </remarks>
 internal sealed class AppPaths
@@ -25,6 +25,7 @@ internal sealed class AppPaths
         UpdateStagingDirectory = Path.Combine(Root, "updates");
         AbuseChKeyPath = Path.Combine(Root, "secrets", "abusech.key");
         LogsDirectory = Path.Combine(Root, "logs");
+        SettingsPath = Path.Combine(Root, "settings.json");
     }
 
     /// <summary>Veri kök klasörü.</summary>
@@ -53,6 +54,18 @@ internal sealed class AppPaths
 
     /// <summary>Günlük dosyalarının klasörü.</summary>
     public string LogsDirectory { get; }
+
+    /// <summary>Ayar dosyası (<see cref="KalkanSettings"/>).</summary>
+    public string SettingsPath { get; }
+
+    /// <summary>Servisin veri kökü: <c>%ProgramData%\Kalkan</c>.</summary>
+    public static AppPaths ForService()
+    {
+        string? overrideRoot = Environment.GetEnvironmentVariable(HomeVariable);
+        return new AppPaths(string.IsNullOrWhiteSpace(overrideRoot)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Kalkan")
+            : overrideRoot);
+    }
 
     /// <summary>Ortam değişkenine veya varsayılan konuma göre yolları oluşturur.</summary>
     public static AppPaths FromEnvironment()

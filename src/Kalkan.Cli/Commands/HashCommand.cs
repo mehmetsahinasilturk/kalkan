@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Kalkan.Cli.Infrastructure;
+using Kalkan.Runtime;
 using Kalkan.Core.Hashing;
 
 namespace Kalkan.Cli.Commands;

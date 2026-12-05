@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Kalkan.Cli.Commands;
 using Kalkan.Cli.Infrastructure;
+using Kalkan.Runtime;
 
 namespace Kalkan.Cli;
 
@@ -24,6 +25,7 @@ internal static class KalkanCli
             UpdateCommand.Create(context),
             DbCommand.Create(context),
             TestFileCommand.Create(context),
+            ServiceCommand.Create(context),
         };
 
         ParseResult parseResult = root.Parse(args);

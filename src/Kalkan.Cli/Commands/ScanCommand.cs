@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Kalkan.Cli.Infrastructure;
+using Kalkan.Runtime;
 using Kalkan.Cli.Output;
 using Kalkan.Core.Detection;
 using Kalkan.Core.Hashing;
@@ -141,7 +142,7 @@ internal static partial class ScanCommand
         try
         {
             database = KalkanDatabase.Open(context.Paths.DatabasePath);
-            engines = EngineSetup.Create(context, database, new EngineSelection(
+            engines = EngineSetup.Create(context.Paths, context.GetEnvironmentVariable, database, new EngineSelection(
                 request.UseClamAv, request.UseYara, request.ClamdEndpoint, request.HashDbFiles, request.RuleFiles, request.UseHeuristics));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or SqliteException or IOException or UnauthorizedAccessException)
