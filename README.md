@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 7. Aşama.** Fidye yazılımı davranış uyarısı, USB taraması ve tarama önbelleği eklendi. WPF arayüz (`kalkan-ui`), sistem tepsisi, bildirimler ve sağ tık menüsü eklendi. Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme hazır. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
+> **Durum: 8. Aşama (tamamlandı).** Kurulum paketi, kurulum/kaldırma betikleri ve doğrulamalı kendini güncelleme (`self-update`) eklendi. Fidye yazılımı davranış uyarısı, USB taraması ve tarama önbelleği eklendi. WPF arayüz (`kalkan-ui`), sistem tepsisi, bildirimler ve sağ tık menüsü eklendi. Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme hazır. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -282,7 +282,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (7. Aşama)
+## Bilinen sınırlamalar (8. Aşama)
 
 **Güncellemeler.** Servis kuruluysa otomatik güncellenir (varsayılan 24 saat); servis yoksa `kalkan update` elle çalıştırılır.
 
@@ -291,6 +291,8 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 **ClamAV ayrıca kurulmalı.** Kalkan `clamd`'yi kendisi başlatmaz; freshclam'in indirdiği veritabanıyla (`clamav\db`) clamd'yi kullanıcı başlatır. Servis de başlatmaz.
 
 **Karantina şifrelemesi gizlilik için değil.** AES anahtarı veritabanında durur; amaç dosyayı çalıştırılamaz ve tanınamaz hale getirmek. Servis kasası ACL korumalı `%ProgramData%\Kalkan` altındadır; CLI kasası kullanıcı klasöründedir.
+
+**Paket ve kendini güncelleme (ADR 0013).** Paket: `./build/New-Package.ps1` (`dist\` altına zip, `SHA256SUMS.txt` ve `kalkan-update.json`). Kurulum: zip'i açıp yönetici PowerShell'de `./Install-Kalkan.ps1`; kaldırma: `Uninstall-Kalkan.ps1` (veriyi silmek için `-RemoveData`). `kalkan self-update [--download] [--manifest-url <https>]` yeni sürümü bulur, indirir ve doğrular ama **kurmaz**; kurulum komutunu size verir. Varsayılan manifest adresi özel depoda 404 döner; adresi `KALKAN_SELFUPDATE_URL` ile verin. Kurucu MSI değil PowerShell betiğidir, paket ~78 MB'tır, imza kendi sertifikanızı gerektirir.
 
 **Diğer eksikler:**
 - Arşiv taraması yalnızca ClamAV'da var: clamd ZIP/RAR/7z içini kendisi açar. Hash ve YARA arşiv içini görmez.
@@ -321,7 +323,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 5. ✅ Windows Service, gerçek zamanlı koruma, zamanlayıcı
 6. ✅ WPF arayüz, tepsi, bildirimler, sağ tık menüsü
 7. ✅ Fidye yazılımı davranış uyarısı, USB taraması, performans (tarama önbelleği)
-8. Kurulum paketi, kod imzalama, kendi kendini güncelleme
+8. ✅ Kurulum paketi, kod imzalama düzeni, doğrulamalı kendini güncelleme
 
 ## Lisans notu
 

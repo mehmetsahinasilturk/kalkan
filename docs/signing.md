@@ -57,5 +57,5 @@ Get-AuthenticodeSignature .\src\Kalkan.Cli\bin\Debug\net10.0\Kalkan.Core.dll | F
 ## 4. Güvenlik notları
 
 - Kalkan'ın imzası yalnızca **Kalkan'ın kendi derlediği** dosyalara atılır. NuGet paketleri yayıncılarının imzasıyla gelir; yeniden imzalanmaz.
-- Sertifika ileride CI'a taşınırsa (sürüm imzalama, 8. Aşama) kimlik bilgileri yalnızca GitHub **Environment secret** olarak, korumalı dalda ve onaylı iş akışında kullanılır. Pull request'ler gizli bilgilere erişemez.
+- Sertifika ileride CI'a taşınırsa (sürüm imzalama; paketleme 8. Aşamada hazır, ADR 0013 — CI'da imzalama henüz yapılmaz) kimlik bilgileri yalnızca GitHub **Environment secret** olarak, korumalı dalda ve onaylı iş akışında kullanılır. Pull request'ler gizli bilgilere erişemez.
 - CI'daki "İmzalama tesisatı testi" işi, geçici ve kendinden imzalı bir sertifikayla yalnızca hangi dosyaların imzalandığını sınar. O imza Smart App Control için geçerli değildir.
