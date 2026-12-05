@@ -25,7 +25,7 @@ internal sealed class ServiceClient(string pipeName = ServiceClient.DefaultPipeN
         try
         {
             await using var pipe = new NamedPipeClientStream(
-                ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+                ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
             await pipe.ConnectAsync(timeoutSource.Token);
 
             byte[] payload = [.. JsonSerializer.SerializeToUtf8Bytes(request, IpcJson.Options), (byte)'\n'];

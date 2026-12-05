@@ -74,7 +74,7 @@ internal sealed partial class PipeServer : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
             {
-                LogConnectionFailed(_logger, ex.Message);
+                LogConnectionFailed(_logger, ex.GetType().Name + ": " + ex.Message);
                 await Task.Delay(TimeSpan.FromMilliseconds(200), CancellationToken.None);
             }
             finally
