@@ -64,7 +64,9 @@ Projects (`src/`):
 - **Kalkan.Service**: `kalkan-service.exe` (LocalSystem Windows service): `ProtectionCore` (engines, pause, scans, event log), `RealtimeMonitor` (FileSystemWatcher + debounce + bounded queue), `MaintenanceWorker` (scheduled scan, auto update), `PipeServer` (named pipe `kalkan-service`, JSON lines; read commands open to all, pause/resume/scan/update/set-settings need an elevated admin, Network SID denied), `UpdateJob`. `AutoQuarantine` defaults to false; pause is time-limited. See ADR 0010.
 - **Kalkan.Cli**: the `kalkan.exe` front end; `kalkan service ...` installs the service via `sc.exe` and talks to it over the pipe.
 
-Later phases add `Kalkan.UI` (WPF, phase 6). Placeholder projects are deliberately not created ahead of their phase.
+- **Kalkan.UI**: `kalkan-ui.exe` (WPF + WinForms `NotifyIcon`, `net10.0-windows`, code-only `Program`/`App`, no App.xaml). MVVM view-models in `ViewModels/` behind `IServiceGateway`/`IScanRunner`/`IQuarantineService`; `ServiceMonitor` polls the service every 3 s (first poll silent); `RegistryIntegration` writes the context menu and autostart under HKCU only; scans run in-process as the user, pause/update/settings go through the pipe (admin). Single instance via `Local\Kalkan.UI.*` mutex/event. The test project therefore targets `net10.0-windows`. See ADR 0011.
+
+Later phases add no placeholder projects ahead of their phase.
 
 ### Scan pipeline (spans Core + Engines + Cli)
 1. `FileEnumerator` → a bounded `Channel<string>` (backpressure) → N consumers.

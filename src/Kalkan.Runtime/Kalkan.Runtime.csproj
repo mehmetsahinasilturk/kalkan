@@ -14,6 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="kalkan" />
     <InternalsVisibleTo Include="kalkan-service" />
+    <InternalsVisibleTo Include="kalkan-ui" />
     <InternalsVisibleTo Include="Kalkan.Tests" />
   </ItemGroup>
 

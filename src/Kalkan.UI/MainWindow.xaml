@@ -1,0 +1,124 @@
+<Window x:Class="Kalkan.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kalkan" Width="900" Height="620" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="12">
+        <TabControl x:Name="Tabs">
+            <TabItem Header="Durum">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Main.ServiceText}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Main.ProtectionText}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Main.StatsText}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding Main.EnginesText}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Content="15 dk duraklat" Command="{Binding Main.PauseCommand}" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Sürdür" Command="{Binding Main.ResumeCommand}" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Şimdi güncelle" Command="{Binding Main.UpdateCommand}" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Yönetici olarak aç" Command="{Binding Main.RelaunchElevatedCommand}" Padding="12,4"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Main.Message}" Margin="0,8,0,8" Foreground="DarkSlateGray" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Main.Events}" IsReadOnly="True" AutoGenerateColumns="False"
+                              HeadersVisibility="Column" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Zaman" Binding="{Binding Time}" Width="140"/>
+                            <DataGridTextColumn Header="Tür" Binding="{Binding Kind}" Width="90"/>
+                            <DataGridTextColumn Header="Dosya / açıklama" Binding="{Binding Subject}" Width="*"/>
+                            <DataGridTextColumn Header="Tehdit" Binding="{Binding Threat}" Width="170"/>
+                            <DataGridTextColumn Header="Eylem" Binding="{Binding Action}" Width="130"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Tara" x:Name="ScanTab">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Klasör tara..." Click="OnScanFolder" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Dosya tara..." Click="OnScanFile" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="İptal" Command="{Binding Scan.CancelCommand}" Padding="12,4"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Scan.ProgressText}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Scan.ResultText}" Margin="0,4,0,8" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Scan.Threats}" IsReadOnly="True" AutoGenerateColumns="False"
+                              HeadersVisibility="Column" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Karar" Binding="{Binding VerdictText}" Width="80"/>
+                            <DataGridTextColumn Header="Dosya" Binding="{Binding Path}" Width="*"/>
+                            <DataGridTextColumn Header="Tehdit" Binding="{Binding ThreatName}" Width="200"/>
+                            <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="180"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Zararlıları karantinaya al" Command="{Binding Scan.QuarantineAllCommand}" Padding="12,4"/>
+                        <TextBlock Text="Şüpheli ve Microsoft imzalı dosyalar yalnızca raporlanır; hiçbir dosya onaysız silinmez."
+                                   Margin="12,0,0,0" VerticalAlignment="Center" Foreground="DarkSlateGray"/>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Karantina">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Yenile" Command="{Binding Quarantine.RefreshCommand}" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Geri yükle" Command="{Binding Quarantine.RestoreCommand}" Padding="12,4" Margin="0,0,8,0"/>
+                            <Button Content="Kalıcı sil..." Command="{Binding Quarantine.DeleteCommand}" Padding="12,4"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Quarantine.Message}" Margin="0,8,0,8" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Quarantine.Items}" SelectedItem="{Binding Quarantine.Selected, Mode=TwoWay}"
+                              IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" CanUserAddRows="False"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Kimlik" Binding="{Binding ShortId}" Width="80"/>
+                            <DataGridTextColumn Header="Özgün yol" Binding="{Binding OriginalPath}" Width="*"/>
+                            <DataGridTextColumn Header="Tehdit" Binding="{Binding ThreatName}" Width="200"/>
+                            <DataGridTextColumn Header="Tarih" Binding="{Binding QuarantinedAt, StringFormat=dd.MM.yyyy HH:mm}" Width="130"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Ayarlar">
+                <StackPanel Margin="12">
+                    <CheckBox Content="Gerçek zamanlı koruma" IsChecked="{Binding Settings.RealtimeEnabled}" Margin="0,0,0,6"/>
+                    <CheckBox Content="Zararlı dosyaları otomatik karantinaya al (varsayılan kapalı; şüpheli ve Microsoft imzalı dosyalar hiç taşınmaz)"
+                              IsChecked="{Binding Settings.AutoQuarantine}" Margin="0,0,0,6"/>
+                    <CheckBox Content="İmzaları ve kuralları otomatik güncelle" IsChecked="{Binding Settings.UpdatesEnabled}" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <CheckBox Content="Zamanlanmış tarama, saat:" IsChecked="{Binding Settings.ScheduleEnabled}" VerticalAlignment="Center"/>
+                        <TextBox Text="{Binding Settings.ScheduleTime, UpdateSourceTrigger=PropertyChanged}" Width="60" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <Separator Margin="0,6,0,10"/>
+                    <CheckBox Content="Dosya ve klasör sağ tık menüsüne 'Kalkan ile tara' ekle" IsChecked="{Binding Settings.ShellMenu}" Margin="0,0,0,6"/>
+                    <CheckBox Content="Oturum açılışında tepside başlat" IsChecked="{Binding Settings.Autostart}" Margin="0,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="Kaydet" Command="{Binding Settings.SaveCommand}" Padding="16,4" Margin="0,0,8,0"/>
+                        <Button Content="Yeniden yükle" Command="{Binding Settings.LoadCommand}" Padding="16,4"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Settings.Message}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    <TextBlock Margin="0,12,0,0" Foreground="DarkSlateGray" TextWrapping="Wrap"
+                               Text="Servis ayarlarını değiştirmek yönetici yetkisi ister. Sağ tık menüsü ve oturum açılışı yalnızca bu kullanıcıyı etkiler."/>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

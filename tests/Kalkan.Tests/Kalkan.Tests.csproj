@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Kalkan.Tests</RootNamespace>
+    <TargetFramework>net10.0-windows</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,6 +24,7 @@
     <ProjectReference Include="..\..\src\Kalkan.Cli\Kalkan.Cli.csproj" />
     <ProjectReference Include="..\..\src\Kalkan.Runtime\Kalkan.Runtime.csproj" />
     <ProjectReference Include="..\..\src\Kalkan.Service\Kalkan.Service.csproj" />
+    <ProjectReference Include="..\..\src\Kalkan.UI\Kalkan.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

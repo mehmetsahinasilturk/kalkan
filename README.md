@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 5. Aşama.** Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme eklendi. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
+> **Durum: 6. Aşama.** WPF arayüz (`kalkan-ui`), sistem tepsisi, bildirimler ve sağ tık menüsü eklendi. Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme hazır. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -153,6 +153,18 @@ kalkan service uninstall    # veri klasörü silinmez
 
 Servis varsayılan olarak her kullanıcının İndirilenler ve Masaüstü klasörlerini izler. Ayarlar `%ProgramData%\Kalkan\settings.json` dosyasındadır (izlenen yollar, istisnalar, zamanlanmış tarama saati ve günleri, güncelleme aralığı). Otomatik karantina **varsayılan kapalıdır**: açılmadıkça tehditler yalnızca raporlanır. Durum ve olayları herkes okuyabilir; duraklatma, tarama, güncelleme ve ayar değişikliği yükseltilmiş yönetici ister.
 
+### Arayüz
+
+```powershell
+kalkan-ui                       # pencereyi açar (tepsi simgesiyle)
+kalkan-ui --tray                # yalnızca tepsiye başlar
+kalkan-ui --scan C:\yol\dosya   # tek seferlik tarama penceresi
+kalkan-ui --register-shell      # Dosya/klasör sağ tık menüsü "Kalkan ile tara" (HKCU)
+kalkan-ui --enable-autostart    # oturum açılışında tepside başlat (HKCU)
+```
+
+Sekmeler: Durum, Tara, Karantina, Ayarlar. Tarama yönetici gerektirmez; duraklatma, güncelleme ve ayar değişikliği servis üzerinden gider ve yönetici ister ("Yönetici olarak aç" düğmesi). Detay: [ADR 0011](docs/adr/0011-desktop-ui.md).
+
 ### Veri klasörleri
 
 `%LOCALAPPDATA%\Kalkan` (`KALKAN_HOME` ortam değişkeniyle değiştirilebilir):
@@ -221,7 +233,7 @@ flowchart TB
 | `Kalkan.Updater` | İmza/kural güncellemeleri: YARA Forge, MalwareBazaar, freshclam ([ADR 0008](docs/adr/0008-updater.md)) | ✅ |
 | `Kalkan.Runtime` | CLI ve servisin ortak kodu: yollar, motor kurulumu, ayarlar, IPC sözleşmesi | ✅ |
 | `Kalkan.Service` | Windows servisi: gerçek zamanlı izleme, zamanlayıcı, otomatik güncelleme, boru sunucusu ([ADR 0010](docs/adr/0010-windows-service.md)) | ✅ |
-| `Kalkan.UI` | WPF arayüz | 6. Aşama |
+| `Kalkan.UI` | WPF arayüz (`kalkan-ui.exe`): durum, tarama, karantina, ayarlar, tepsi, bildirim, sağ tık menüsü ([ADR 0011](docs/adr/0011-desktop-ui.md)) | ✅ |
 
 Boş "yer tutucu" projeler bilerek oluşturulmadı. Her proje, kodu yazıldığı aşamada eklenecek.
 
@@ -268,7 +280,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (5. Aşama)
+## Bilinen sınırlamalar (6. Aşama)
 
 **Güncellemeler.** Servis kuruluysa otomatik güncellenir (varsayılan 24 saat); servis yoksa `kalkan update` elle çalıştırılır.
 
@@ -284,7 +296,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 - Sezgisel motor yalnızca PE dosyalarına bakar ve puanları gerçek dünya verisiyle ayarlanmadı; yanlış pozitif ölçümü şimdilik `C:\Windows\System32` taramasıdır. Çalıntı sertifikayla imzalı zararlı, sezgisel alarmı bastırabilir.
 - İmza doğrulaması çevrimdışıdır (iptal denetimi yok); bu bilinçli bir gizlilik tercihidir.
 - `yara_x_capi.dll` üçüncü taraf ve imzasız; Smart App Control açık makinede engellenebilir.
-- Arayüz yok (6. Aşama). Gerçek zamanlı koruma olaydan sonra tepki verir; önceden engelleme yapılamaz.
+- Arayüzde yönetici olmadan duraklatma/güncelleme yok; sağ tık menüsü Windows 11'de "Diğer seçenekleri göster" altındadır. Gerçek zamanlı koruma olaydan sonra tepki verir; önceden engelleme yapılamaz.
 - Otomatik karantina varsayılan kapalıdır (`AutoQuarantine`); kapalıyken servis yalnızca raporlar.
 - TOCTOU: dosya hash'lendikten sonra ve motorlar yeniden okumadan önce değişebilir. Gerçek zamanlı korumada değişiklik olayı dosyayı yeniden kuyruğa alır.
 
@@ -303,7 +315,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 3. ✅ Güncelleme sistemi (freshclam, YARA Forge, abuse.ch; doğrulama + rollback)
 4. ✅ Sezgisel analiz ve Authenticode/katalog güven katmanı
 5. ✅ Windows Service, gerçek zamanlı koruma, zamanlayıcı
-6. WPF arayüz, tepsi, bildirimler, sağ tık menüsü
+6. ✅ WPF arayüz, tepsi, bildirimler, sağ tık menüsü
 7. Fidye yazılımı davranış koruması, USB taraması, performans
 8. Kurulum paketi, kod imzalama, kendi kendini güncelleme
 

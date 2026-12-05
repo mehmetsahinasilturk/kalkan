@@ -6,6 +6,7 @@
     <Project Path="src/Kalkan.Engines/Kalkan.Engines.csproj" />
     <Project Path="src/Kalkan.Service/Kalkan.Service.csproj" />
     <Project Path="src/Kalkan.Storage/Kalkan.Storage.csproj" />
+    <Project Path="src/Kalkan.UI/Kalkan.UI.csproj" />
     <Project Path="src/Kalkan.Updater/Kalkan.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">
