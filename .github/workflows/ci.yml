@@ -288,6 +288,62 @@ jobs:
   # İmzalama tesisatının (Directory.Build.targets) çalıştığını gerçek sertifika olmadan doğrular.
   # Geçici, kendinden imzalı sertifika YALNIZCA bu sanal makinede oluşturulur ve sonunda silinir.
   # Bu imza Smart App Control için geçerli DEĞİLDİR; amaç yalnızca hangi dosyaların imzalandığını sınamak.
+  package:
+    name: Kurulum paketi (üret, kur, kaldır)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v4
+        with:
+          path: native
+          key: native-${{ hashFiles('build/Get-NativeDeps.ps1') }}
+
+      - name: Yerel bağımlılıklar
+        run: ./build/Get-NativeDeps.ps1
+
+      - name: Paketi üret
+        run: ./build/New-Package.ps1
+
+      - name: Paket içeriğini ve manifesti denetle
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content dist/kalkan-update.json -Raw | ConvertFrom-Json
+          $zip = Get-ChildItem dist -Filter 'kalkan-*-win-x64.zip' | Select-Object -First 1
+          if ((Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.sha256) { throw 'Manifest özeti zip ile uyuşmuyor.' }
+          if ($manifest.size -ne $zip.Length) { throw 'Manifest boyutu zip ile uyuşmuyor.' }
+          if (-not $manifest.url.StartsWith('https://')) { throw 'Manifest adresi HTTPS değil.' }
+
+      - name: Kur, servis çalışıyor mu bak, kaldır
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem dist -Filter 'kalkan-*-win-x64.zip' | Select-Object -First 1
+          $extract = Join-Path $env:RUNNER_TEMP 'kalkan-paket'
+          Expand-Archive $zip.FullName -DestinationPath $extract
+          $installDir = Join-Path $env:RUNNER_TEMP 'Kalkan-kurulu'
+          & (Join-Path $extract 'Install-Kalkan.ps1') -InstallDir $installDir -NoShell
+          $service = Get-Service -Name Kalkan
+          if ($service.Status -ne 'Running') { throw "Servis çalışmıyor: $($service.Status)" }
+          Start-Sleep -Seconds 5
+          & (Join-Path $installDir 'kalkan.exe') service status
+          if ($LASTEXITCODE -ne 0) { throw 'service status başarısız.' }
+          # Aynı paketle yeniden kurmak (güncelleme yolu) çalışmalı.
+          & (Join-Path $extract 'Install-Kalkan.ps1') -InstallDir $installDir -NoShell
+          if ((Get-Service -Name Kalkan).Status -ne 'Running') { throw 'Güncelleme sonrası servis çalışmıyor.' }
+          & (Join-Path $installDir 'Uninstall-Kalkan.ps1') -InstallDir $installDir
+          Start-Sleep -Seconds 6
+          if (Get-Service -Name Kalkan -ErrorAction SilentlyContinue) { throw 'Servis kaldırılmadı.' }
+          if (Test-Path $installDir) { throw 'Kurulum klasörü silinmedi.' }
+
   signing-plumbing:
     name: İmzalama tesisatı testi
     runs-on: windows-latest

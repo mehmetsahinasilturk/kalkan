@@ -26,6 +26,7 @@ internal static class KalkanCli
             DbCommand.Create(context),
             TestFileCommand.Create(context),
             ServiceCommand.Create(context),
+            SelfUpdateCommand.Create(context),
         };
 
         ParseResult parseResult = root.Parse(args);

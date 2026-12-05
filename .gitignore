@@ -9,3 +9,4 @@ TestResults/
 artifacts/
 *.log
 /native/
+dist/
