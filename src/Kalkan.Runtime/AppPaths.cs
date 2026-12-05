@@ -24,6 +24,7 @@ internal sealed class AppPaths
         ClamAvDatabaseDirectory = Path.Combine(Root, "clamav", "db");
         UpdateStagingDirectory = Path.Combine(Root, "updates");
         AbuseChKeyPath = Path.Combine(Root, "secrets", "abusech.key");
+        WebDirectory = Path.Combine(Root, "web");
         LogsDirectory = Path.Combine(Root, "logs");
         SettingsPath = Path.Combine(Root, "settings.json");
     }
@@ -51,6 +52,9 @@ internal sealed class AppPaths
 
     /// <summary>DPAPI ile şifrelenmiş abuse.ch Auth-Key dosyası.</summary>
     public string AbuseChKeyPath { get; }
+
+    /// <summary>Web filtre listeleri (<c>ads.txt</c>, <c>malware.txt</c>, <c>phishing.txt</c>, <c>allow.txt</c>) ve üretilen tarayıcı eklentisi.</summary>
+    public string WebDirectory { get; }
 
     /// <summary>Günlük dosyalarının klasörü.</summary>
     public string LogsDirectory { get; }

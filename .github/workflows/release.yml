@@ -1,0 +1,40 @@
+name: Sürüm
+
+# v* etiketi atıldığında paketi üretir ve GitHub sürümü olarak yayımlar.
+# kalkan self-update, varsayılan olarak bu sürümdeki kalkan-update.json dosyasını okur.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Paketi üret ve yayımla
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Yerel bağımlılıklar
+        run: ./build/Get-NativeDeps.ps1
+
+      - name: Paketi üret
+        run: ./build/New-Package.ps1
+
+      - name: Sürümü yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Get-ChildItem dist -Filter 'kalkan-*-win-x64.zip' | Select-Object -First 1
+          gh release create "$env:GITHUB_REF_NAME" $zip.FullName dist/kalkan-update.json --title "Kalkan $env:GITHUB_REF_NAME" --notes "Kurulum: zip'i açıp yönetici PowerShell'de Install-Kalkan.ps1 çalıştırın. İmzasız paket; ayrıntılar README'de."
