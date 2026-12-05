@@ -80,10 +80,13 @@ internal sealed class TestPeBuilder
             sections.Add((".idata", Data | SectionCharacteristics.MemWrite, [], 0)); // İçerik aşağıda RVA bilinince üretilir.
         }
 
+        // Bölümler sanal boyutlarına göre art arda yerleşir (üst üste binmez).
         int[] rvas = new int[sections.Count];
+        int nextRva = SectionAlignment;
         for (int i = 0; i < sections.Count; i++)
         {
-            rvas[i] = SectionAlignment * (i + 1);
+            rvas[i] = nextRva;
+            nextRva += Align(Math.Max(Math.Max(sections[i].VirtualSize, sections[i].Data.Length), 1), SectionAlignment);
         }
 
         if (importSectionIndex >= 0)
@@ -102,7 +105,7 @@ internal sealed class TestPeBuilder
             cursor += rawSizes[i];
         }
 
-        int sizeOfImage = Align(SectionAlignment * (sections.Count + 1) + sections.Select(s => Math.Max(s.VirtualSize, s.Data.Length)).DefaultIfEmpty(0).Max(), SectionAlignment);
+        int sizeOfImage = sections.Count == 0 ? SectionAlignment : Align(rvas[^1] + Math.Max(Math.Max(sections[^1].VirtualSize, sections[^1].Data.Length), 1), SectionAlignment);
         int entry = _entryRva ?? (_entrySection is not null
             ? rvas[sections.FindIndex(s => s.Name == _entrySection)]
             : sections.FindIndex(s => s.Characteristics.HasFlag(SectionCharacteristics.MemExecute)) is int code and >= 0 ? rvas[code] : 0);
