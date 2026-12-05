@@ -56,7 +56,7 @@ internal sealed class ServiceMonitor(IServiceGateway gateway)
         {
             string key = $"{e.Time.UtcTicks}|{e.Kind}|{e.Path}|{e.Threat}";
             current.Add(key);
-            if (e.Kind is "threat" or "suspicious" && !_first && _seen.Add(key))
+            if (e.Kind is "threat" or "suspicious" or "ransomware" && !_first && _seen.Add(key))
             {
                 fresh.Add(e);
             }
@@ -84,6 +84,7 @@ internal static class EventText
             ("threat", "quarantined") => ("Tehdit karantinaya alındı", $"{file}: {threat}"),
             ("threat", "quarantine-failed") => ("Tehdit bulundu, karantinaya alınamadı", $"{file}: {threat}"),
             ("threat", _) => ("Tehdit bulundu", $"{file}: {threat}. Dosyaya dokunulmadı; Kalkan'dan inceleyin."),
+            ("ransomware", _) => ("Fidye yazılımı davranışı şüphesi", $"{e.Detail} Hiçbir dosyaya dokunulmadı; son değişen dosyaları ve çalışan programları kontrol edin."),
             ("suspicious", _) => ("Şüpheli dosya", $"{file}: {threat}. Yalnızca raporlandı."),
             _ => ("Kalkan", e.Detail ?? file),
         };
@@ -94,6 +95,8 @@ internal static class EventText
     {
         "threat" => "Tehdit",
         "suspicious" => "Şüpheli",
+        "ransomware" => "Fidye şüphesi",
+        "usb" => "USB",
         "scan" => "Tarama",
         "update" => "Güncelleme",
         "pause" => "Duraklatma",
@@ -107,6 +110,8 @@ internal static class EventText
         "quarantined" => "karantinaya alındı",
         "quarantine-failed" => "karantina başarısız",
         "reported" => "raporlandı",
+        "alert" => "uyarı",
+        "inserted" => "takıldı",
         _ => string.Empty,
     };
 }

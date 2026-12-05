@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 
 namespace Kalkan.Storage;
 
@@ -6,7 +6,7 @@ namespace Kalkan.Storage;
 internal static class DatabaseSchema
 {
     /// <summary>Kodun beklediği şema sürümü.</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>
     /// Sürüm 1.
@@ -88,7 +88,22 @@ internal static class DatabaseSchema
         );
         """;
 
-    private static readonly string[] s_migrations = [Version1, Version2];
+    /// <summary>
+    /// Sürüm 3 (7. Aşama): <c>scan_cache</c>, "temiz" sonuç önbelleği. Anahtar yoldur; boyut, son yazma zamanı ve
+    /// imza/kural damgası eşleşmezse kayıt yok sayılır.
+    /// </summary>
+    private const string Version3 = """
+        CREATE TABLE scan_cache (
+            path        TEXT    NOT NULL PRIMARY KEY COLLATE NOCASE,
+            length      INTEGER NOT NULL,
+            write_ticks INTEGER NOT NULL,
+            sha256      BLOB    NOT NULL CHECK (length(sha256) = 32),
+            stamp       TEXT    NOT NULL,
+            cached_at   INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        """;
+
+    private static readonly string[] s_migrations = [Version1, Version2, Version3];
 
     /// <summary>Şemayı güncel sürüme getirir.</summary>
     /// <exception cref="InvalidOperationException">Veritabanı bu Kalkan sürümünden daha yeni bir şemaya sahipse.</exception>

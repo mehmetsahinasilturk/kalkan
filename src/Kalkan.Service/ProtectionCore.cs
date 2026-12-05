@@ -1,4 +1,4 @@
-using Kalkan.Core.Detection;
+﻿using Kalkan.Core.Detection;
 using Kalkan.Core.Hashing;
 using Kalkan.Core.IO;
 using Kalkan.Core.Scanning;
@@ -6,6 +6,7 @@ using Kalkan.Engines.Trust;
 using Kalkan.Runtime;
 using Kalkan.Runtime.Ipc;
 using Kalkan.Storage;
+using Kalkan.Storage.Cache;
 using Kalkan.Storage.History;
 using Kalkan.Storage.Quarantine;
 using Microsoft.Extensions.Logging;
@@ -208,12 +209,52 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         };
 
         FileScanResult result = await engines.Orchestrator.ScanFileAsync(path, options, cancellationToken);
+        engines.Cache?.Flush();
         Interlocked.Increment(ref _filesScanned);
         if (result.Verdict is Verdict.Malicious or Verdict.Suspicious)
         {
             Interlocked.Increment(ref _threats);
             await RespondAsync(result, Settings.Realtime.AutoQuarantine, cancellationToken);
         }
+    }
+
+    /// <summary>Fidye yazılımı davranışı uyarısını olay günlüğüne yazar. Uyarı yalnızca bilgidir; hiçbir dosyaya dokunulmaz.</summary>
+    public void ReportRansomware(RansomwareAlert alert)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        if (IsPaused)
+        {
+            return;
+        }
+
+        string samples = string.Join("; ", alert.Samples);
+        Events.Add(new ProtectionEvent(_time.GetUtcNow(), "ransomware", alert.Folder, "Kalkan.Behavior.RansomwareSuspect", "alert", $"{alert.Reason} Örnekler: {samples}"));
+    }
+
+    /// <summary>Takılan çıkarılabilir sürücüyü tarar.</summary>
+    /// <returns>Tarama başlatıldıysa (veya bilerek atlandıysa) <c>true</c>; başka bir tarama sürdüğü için başlatılamadıysa <c>false</c>.</returns>
+    public async Task<bool> HandleUsbInsertedAsync(string root, CancellationToken cancellationToken)
+    {
+        if (!Settings.Usb.ScanOnInsert || IsPaused)
+        {
+            return true;
+        }
+
+        Events.Add(new ProtectionEvent(_time.GetUtcNow(), "usb", root, Action: "inserted", Detail: "Çıkarılabilir sürücü takıldı; taranıyor."));
+        try
+        {
+            if (File.Exists(Path.Combine(root, "autorun.inf")))
+            {
+                Events.Add(new ProtectionEvent(_time.GetUtcNow(), "suspicious", Path.Combine(root, "autorun.inf"), "Kalkan.Usb.Autorun", "reported", "Sürücü kökünde autorun.inf var."));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Okunamayan sürücü taramada da raporlanır.
+        }
+
+        ScanSummary? summary = await RunScanAsync([root], "usb", cancellationToken);
+        return summary is not null;
     }
 
     /// <summary>Verilen yolları tarar (zamanlanmış veya elle). Aynı anda yalnızca bir tarama çalışır.</summary>
@@ -229,8 +270,11 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         try
         {
             LogScanStarted(_logger, trigger, roots.Count);
-            var options = new ScanOptions { Exclusions = BuildExclusions() };
+            var options = Settings.Performance.ScanThreads > 0
+                ? new ScanOptions { Exclusions = BuildExclusions(), MaxDegreeOfParallelism = Settings.Performance.ScanThreads }
+                : new ScanOptions { Exclusions = BuildExclusions() };
             ScanSummary summary = await engines.Orchestrator.ScanPathsAsync(roots, options, null, cancellationToken);
+            engines.Cache?.Flush();
             Interlocked.Add(ref _filesScanned, summary.FilesScanned);
             Interlocked.Add(ref _threats, summary.Threats.Count);
 
@@ -319,6 +363,14 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         var orchestrator = new ScanOrchestrator(
             setup.Engines, new StreamingSha256Hasher(), _loggerFactory.CreateLogger<ScanOrchestrator>(), new AuthenticodeTrustProvider());
         await orchestrator.InitializeAsync(cancellationToken);
+        IReadOnlyList<string> descriptions = setup.Describe(orchestrator.ActiveEngines);
+        SqliteScanCache? cache = null;
+        if (Settings.Performance.UseScanCache)
+        {
+            cache = new SqliteScanCache(_database!, ScanCacheStamp.Compute(_paths, descriptions, _database!), _time);
+            cache.Purge();
+            orchestrator.UseCache(cache);
+        }
         foreach (string warning in setup.Warnings)
         {
             LogEngineWarning(_logger, warning);
@@ -329,7 +381,7 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
             LogEngineDisabled(_logger, engine, reason);
         }
 
-        return new EngineBundle(setup, orchestrator, setup.Describe(orchestrator.ActiveEngines));
+        return new EngineBundle(setup, orchestrator, descriptions, cache);
     }
 
     /// <summary>Veritabanı bağlantısı (güncelleyici ve zamanlayıcı kullanır).</summary>
@@ -343,9 +395,13 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         _quarantineGate.Dispose();
     }
 
-    private sealed record EngineBundle(EngineSetup Setup, ScanOrchestrator Orchestrator, IReadOnlyList<string> Descriptions) : IDisposable
+    private sealed record EngineBundle(EngineSetup Setup, ScanOrchestrator Orchestrator, IReadOnlyList<string> Descriptions, SqliteScanCache? Cache) : IDisposable
     {
-        public void Dispose() => Setup.Dispose();
+        public void Dispose()
+        {
+            Cache?.Flush();
+            Setup.Dispose();
+        }
     }
 
     [LoggerMessage(EventId = 3101, Level = LogLevel.Warning, Message = "Tehdit: {Path} ({ThreatName}): {Detail}")]

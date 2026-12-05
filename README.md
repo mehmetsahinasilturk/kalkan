@@ -3,7 +3,7 @@
 Windows 11 için, **Windows Defender'ın yanında** ek bir katman olarak çalışan virüs tarayıcısı.
 Kalkan, Defender'ı devre dışı bırakmaz ve onunla çakışmaz. Kendini Windows Güvenlik Merkezi'ne antivirüs olarak kaydetmez; böylece Defender her zaman etkin kalır.
 
-> **Durum: 6. Aşama.** WPF arayüz (`kalkan-ui`), sistem tepsisi, bildirimler ve sağ tık menüsü eklendi. Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme hazır. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
+> **Durum: 7. Aşama.** Fidye yazılımı davranış uyarısı, USB taraması ve tarama önbelleği eklendi. WPF arayüz (`kalkan-ui`), sistem tepsisi, bildirimler ve sağ tık menüsü eklendi. Windows servisi (`kalkan-service`), gerçek zamanlı koruma, zamanlayıcı ve otomatik güncelleme hazır. Dört motor (SHA-256 hash, ClamAV, YARA-X, sezgisel PE analizi), Authenticode/katalog güven katmanı, şifreli karantina, SQLite veritabanı, tarama geçmişi ve imza/kural güncelleyicisi (YARA Forge, MalwareBazaar, ClamAV freshclam) hazır.
 > Dosyalar yalnızca `--quarantine` istendiğinde taşınır; hiçbir dosya kullanıcı onayı olmadan kalıcı olarak silinmez.
 
 ---
@@ -153,6 +153,8 @@ kalkan service uninstall    # veri klasörü silinmez
 
 Servis varsayılan olarak her kullanıcının İndirilenler ve Masaüstü klasörlerini izler. Ayarlar `%ProgramData%\Kalkan\settings.json` dosyasındadır (izlenen yollar, istisnalar, zamanlanmış tarama saati ve günleri, güncelleme aralığı). Otomatik karantina **varsayılan kapalıdır**: açılmadıkça tehditler yalnızca raporlanır. Durum ve olayları herkes okuyabilir; duraklatma, tarama, güncelleme ve ayar değişikliği yükseltilmiş yönetici ister.
 
+Faz 7 ayarları (`settings.json`): `Ransomware` (`Enabled`, `WatchPaths`, `Threshold`=25, `WindowSeconds`=30, `CooldownMinutes`=10), `Usb` (`ScanOnInsert`), `Performance` (`UseScanCache`, `ScanThreads`). Fidye izleme varsayılan olarak her kullanıcının Belgeler, Resimler, Masaüstü ve İndirilenler klasörlerini izler. Detay: [ADR 0012](docs/adr/0012-behavior-usb-performance.md).
+
 ### Arayüz
 
 ```powershell
@@ -280,7 +282,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 ---
 
-## Bilinen sınırlamalar (6. Aşama)
+## Bilinen sınırlamalar (7. Aşama)
 
 **Güncellemeler.** Servis kuruluysa otomatik güncellenir (varsayılan 24 saat); servis yoksa `kalkan update` elle çalıştırılır.
 
@@ -292,7 +294,9 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 
 **Diğer eksikler:**
 - Arşiv taraması yalnızca ClamAV'da var: clamd ZIP/RAR/7z içini kendisi açar. Hash ve YARA arşiv içini görmez.
-- Hash önbelleği yok: her tarama tüm dosyaları yeniden okur.
+- Tarama önbelleği yalnızca yol + boyut + son yazma zamanına güvenir (ADR 0012); `Performance.UseScanCache=false` ile kapatılır.
+- Fidye izleme yalnızca **uyarır**: hangi sürecin yazdığını bilmez, süreç sonlandırmaz, dosyaya dokunmaz. Gerçek fidye örnekleriyle ayarlanmadı.
+- USB taraması yoklamayla yapılır (5 sn) ve yalnızca `Removable` sürücüleri kapsar; harici USB diskler Windows'ta `Fixed` görünür.
 - Sezgisel motor yalnızca PE dosyalarına bakar ve puanları gerçek dünya verisiyle ayarlanmadı; yanlış pozitif ölçümü şimdilik `C:\Windows\System32` taramasıdır. Çalıntı sertifikayla imzalı zararlı, sezgisel alarmı bastırabilir.
 - İmza doğrulaması çevrimdışıdır (iptal denetimi yok); bu bilinçli bir gizlilik tercihidir.
 - `yara_x_capi.dll` üçüncü taraf ve imzasız; Smart App Control açık makinede engellenebilir.
@@ -316,7 +320,7 @@ Tasarım kararlarının gerekçeleri [docs/adr](docs/adr) klasöründe.
 4. ✅ Sezgisel analiz ve Authenticode/katalog güven katmanı
 5. ✅ Windows Service, gerçek zamanlı koruma, zamanlayıcı
 6. ✅ WPF arayüz, tepsi, bildirimler, sağ tık menüsü
-7. Fidye yazılımı davranış koruması, USB taraması, performans
+7. ✅ Fidye yazılımı davranış uyarısı, USB taraması, performans (tarama önbelleği)
 8. Kurulum paketi, kod imzalama, kendi kendini güncelleme
 
 ## Lisans notu

@@ -6,6 +6,7 @@ namespace Kalkan.Service;
 internal static class ScheduleCalculator
 {
     private static readonly string[] UserFolders = ["Downloads", "Desktop"];
+    private static readonly string[] DocumentFolders = ["Documents", "Pictures", "Desktop", "Downloads"];
 
     /// <summary>
     /// <paramref name="after"/>'dan sonraki ilk çalışma zamanı; zamanlama kapalıysa <c>null</c>.
@@ -63,6 +64,36 @@ internal static class ScheduleCalculator
             foreach (string profile in Directory.EnumerateDirectories(users))
             {
                 roots.AddRange(UserFolders.Select(name => Path.Combine(profile, name)).Where(Directory.Exists));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Okunamayan profil atlanır.
+        }
+
+        return roots;
+    }
+
+    /// <summary>Fidye izlemesi için klasörler; ayarda yoksa her kullanıcının Belgeler, Resimler, Masaüstü ve İndirilenler klasörleri.</summary>
+    public static IReadOnlyList<string> RansomwareRoots(RansomwareSettings ransomware)
+    {
+        if (ransomware.WatchPaths.Count > 0)
+        {
+            return ransomware.WatchPaths;
+        }
+
+        string users = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\", "Users");
+        if (!Directory.Exists(users))
+        {
+            return [];
+        }
+
+        var roots = new List<string>();
+        try
+        {
+            foreach (string profile in Directory.EnumerateDirectories(users))
+            {
+                roots.AddRange(DocumentFolders.Select(name => Path.Combine(profile, name)).Where(Directory.Exists));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Threading.Channels;
 using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
@@ -28,6 +28,7 @@ public sealed partial class ScanOrchestrator
     private readonly IScanEngine[] _allEngines;
     private readonly IFileHasher _hasher;
     private readonly IFileTrustProvider? _trustProvider;
+    private volatile IScanCache? _cache;
     private readonly ILogger<ScanOrchestrator> _logger;
     private readonly Lock _initGate = new();
     private readonly List<(string Engine, string Reason)> _disabledEngines = [];
@@ -69,6 +70,12 @@ public sealed partial class ScanOrchestrator
         _trustProvider = trustProvider;
         _logger = logger ?? NullLogger<ScanOrchestrator>.Instance;
     }
+
+    /// <summary>
+    /// "Temiz" önbelleğini açar veya kapatır. Önbelleğin damgası etkin motor kümesine bağlı olduğundan
+    /// motorlar başlatıldıktan sonra (<see cref="InitializeAsync"/>) verilir.
+    /// </summary>
+    public void UseCache(IScanCache? cache) => _cache = cache;
 
     /// <summary>Başarıyla başlatılmış ve taramada kullanılan motorlar.</summary>
     public IReadOnlyList<IScanEngine> ActiveEngines => _activeEngines;
@@ -322,11 +329,23 @@ public sealed partial class ScanOrchestrator
             return FileScanResult.Skipped(path, -1, $"Dosya açılamadı: {ex.Message}");
         }
 
+        IScanCache? cache = _cache;
         long length;
         Sha256Hash hash;
+        long writeTicks = 0;
         await using (stream)
         {
             length = stream.Length;
+            if (cache is not null)
+            {
+                // Zaman damgası okumadan ÖNCE alınır: tarama sırasında dosya değişirse kayıtlı damga eskide kalır ve bir sonraki taramada uyuşmaz.
+                writeTicks = File.GetLastWriteTimeUtc(path).Ticks;
+                if (cache.IsKnownClean(path, length, writeTicks, out Sha256Hash cachedHash))
+                {
+                    return new FileScanResult(path, length, cachedHash, Verdict.Clean, [], "Önbellekten: değişmemiş ve önceden temiz.");
+                }
+            }
+
             if (options.MaxFileSizeBytes > 0 && length > options.MaxFileSizeBytes)
             {
                 return FileScanResult.Skipped(path, length, $"Boyut sınırını aşıyor ({length / (1024 * 1024)} MB).");
@@ -345,7 +364,13 @@ public sealed partial class ScanOrchestrator
         // Not: Dosya hash'lendikten sonra ve motorlar yeniden açmadan önce değişebilir (TOCTOU).
         // Gerçek zamanlı korumada (5. Aşama) değişiklik olayı dosyayı zaten yeniden kuyruğa alacaktır.
         var target = new ScanTarget(path, path, length, hash, () => OpenShared(path));
-        return await ScanTargetAsync(target, options, cancellationToken);
+        FileScanResult scanned = await ScanTargetAsync(target, options, cancellationToken);
+        if (cache is not null && scanned.Verdict == Verdict.Clean && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed))
+        {
+            cache.RecordClean(path, length, writeTicks, hash);
+        }
+
+        return scanned;
     }
 
     private async Task<EngineResult> RunEngineAsync(IScanEngine engine, ScanTarget target, TimeSpan timeout, CancellationToken cancellationToken)

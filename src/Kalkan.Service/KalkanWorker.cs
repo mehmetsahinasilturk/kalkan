@@ -14,6 +14,9 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
     private readonly Lock _monitorGate = new();
     private ProtectionCore? _core;
     private RealtimeMonitor? _monitor;
+    private ActivityMonitor? _activity;
+    private CancellationTokenSource? _usbStop;
+    private Task? _usbTask;
 
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -42,6 +45,7 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
             core.DroppedEvents = () => _monitor?.DroppedEvents ?? 0;
             core.WatchedPaths = () => _monitor?.WatchedPaths ?? [];
             RestartMonitor(core);
+            RestartBehaviorMonitors(core, stoppingToken);
 
             using var pipe = new PipeServer(
                 core,
@@ -52,6 +56,7 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
                     SettingsStore.Save(paths.SettingsPath, newSettings);
                     core.ApplySettings(newSettings);
                     RestartMonitor(core);
+                    RestartBehaviorMonitors(core, stoppingToken);
                     await Task.CompletedTask;
                 },
                 loggerFactory.CreateLogger<PipeServer>());
@@ -71,6 +76,58 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
             {
                 _monitor?.Dispose();
                 _monitor = null;
+                StopBehaviorMonitors();
+            }
+        }
+    }
+
+    private void StopBehaviorMonitors()
+    {
+        _activity?.Dispose();
+        _activity = null;
+        if (_usbStop is not null)
+        {
+            _usbStop.Cancel();
+            try
+            {
+                _usbTask?.Wait(TimeSpan.FromSeconds(5));
+            }
+            catch (AggregateException)
+            {
+                // İptal.
+            }
+
+            _usbStop.Dispose();
+            _usbStop = null;
+            _usbTask = null;
+        }
+    }
+
+    private void RestartBehaviorMonitors(ProtectionCore core, CancellationToken stoppingToken)
+    {
+        lock (_monitorGate)
+        {
+            StopBehaviorMonitors();
+            RansomwareSettings ransomware = core.Settings.Ransomware;
+            if (ransomware.Enabled)
+            {
+                var detector = new RansomwareDetector(ransomware, EntropySampler.LooksEncrypted);
+                var activity = new ActivityMonitor(
+                    detector,
+                    ScheduleCalculator.RansomwareRoots(ransomware),
+                    core.IsExcluded,
+                    core.ReportRansomware,
+                    logger: loggerFactory.CreateLogger<ActivityMonitor>());
+                activity.Start();
+                _activity = activity;
+            }
+
+            if (core.Settings.Usb.ScanOnInsert)
+            {
+                var usb = new UsbMonitor(UsbMonitor.ListRemovableDrives, core.HandleUsbInsertedAsync, logger: loggerFactory.CreateLogger<UsbMonitor>());
+                _usbStop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                CancellationToken token = _usbStop.Token;
+                _usbTask = Task.Run(() => usb.RunAsync(token), CancellationToken.None);
             }
         }
     }

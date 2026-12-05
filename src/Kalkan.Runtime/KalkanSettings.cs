@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -49,6 +49,42 @@ internal sealed record UpdateSettings
     public int IntervalHours { get; init; } = 24;
 }
 
+/// <summary>Fidye yazılımı davranış izleme ayarları (yalnızca uyarır; süreç sonlandırmaz, dosya silmez).</summary>
+internal sealed record RansomwareSettings
+{
+    /// <summary>Davranış izleme açık mı.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>İzlenecek klasörler. Boşsa her kullanıcının Belgeler, Resimler, Masaüstü ve İndirilenler klasörleri.</summary>
+    public IReadOnlyList<string> WatchPaths { get; init; } = [];
+
+    /// <summary>Pencere içinde bu puana ulaşılırsa uyarı verilir (şifrelenmiş sayılan her dosya 1 puan).</summary>
+    public int Threshold { get; init; } = 25;
+
+    /// <summary>Kayan pencerenin uzunluğu (saniye).</summary>
+    public int WindowSeconds { get; init; } = 30;
+
+    /// <summary>Aynı klasör için iki uyarı arasındaki en kısa süre (dakika).</summary>
+    public int CooldownMinutes { get; init; } = 10;
+}
+
+/// <summary>Çıkarılabilir sürücü (USB) ayarları.</summary>
+internal sealed record UsbSettings
+{
+    /// <summary>Takılan çıkarılabilir sürücü otomatik taransın mı.</summary>
+    public bool ScanOnInsert { get; init; } = true;
+}
+
+/// <summary>Performans ayarları.</summary>
+internal sealed record PerformanceSettings
+{
+    /// <summary>Değişmemiş ve önceden temiz bulunmuş dosyalar (aynı imza/kural sürümüyle) yeniden taranmasın.</summary>
+    public bool UseScanCache { get; init; } = true;
+
+    /// <summary>Zamanlanmış ve elle başlatılan taramalarda paralel işçi sayısı; 0 = otomatik.</summary>
+    public int ScanThreads { get; init; }
+}
+
 /// <summary>Servisin kalıcı ayarları (<c>settings.json</c>).</summary>
 internal sealed record KalkanSettings
 {
@@ -63,6 +99,15 @@ internal sealed record KalkanSettings
 
     /// <summary>Güncellemeler.</summary>
     public UpdateSettings Updates { get; init; } = new();
+
+    /// <summary>Fidye yazılımı davranış izleme.</summary>
+    public RansomwareSettings Ransomware { get; init; } = new();
+
+    /// <summary>Çıkarılabilir sürücüler.</summary>
+    public UsbSettings Usb { get; init; } = new();
+
+    /// <summary>Performans.</summary>
+    public PerformanceSettings Performance { get; init; } = new();
 
     /// <summary>Hiç taranmayacak klasörler.</summary>
     public IReadOnlyList<string> ExcludePaths { get; init; } = [];
@@ -93,7 +138,27 @@ internal sealed record KalkanSettings
             errors.Add("Gerçek zamanlı en büyük dosya boyutu 1 ile 4096 MB arasında olmalı.");
         }
 
-        foreach (string path in Realtime.WatchPaths.Concat(Schedule.Paths).Concat(ExcludePaths))
+        if (Ransomware.Threshold is < 5 or > 1000)
+        {
+            errors.Add("Fidye yazılımı eşiği 5 ile 1000 arasında olmalı.");
+        }
+
+        if (Ransomware.WindowSeconds is < 5 or > 600)
+        {
+            errors.Add("Fidye yazılımı pencere süresi 5 ile 600 saniye arasında olmalı.");
+        }
+
+        if (Ransomware.CooldownMinutes is < 1 or > 1440)
+        {
+            errors.Add("Fidye yazılımı uyarı aralığı 1 ile 1440 dakika arasında olmalı.");
+        }
+
+        if (Performance.ScanThreads is < 0 or > 64)
+        {
+            errors.Add("Tarama iş parçacığı sayısı 0 (otomatik) ile 64 arasında olmalı.");
+        }
+
+        foreach (string path in Realtime.WatchPaths.Concat(Schedule.Paths).Concat(ExcludePaths).Concat(Ransomware.WatchPaths))
         {
             if (!Path.IsPathFullyQualified(path))
             {

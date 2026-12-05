@@ -66,6 +66,8 @@ Projects (`src/`):
 
 - **Kalkan.UI**: `kalkan-ui.exe` (WPF + WinForms `NotifyIcon`, `net10.0-windows`, code-only `Program`/`App`, no App.xaml). MVVM view-models in `ViewModels/` behind `IServiceGateway`/`IScanRunner`/`IQuarantineService`; `ServiceMonitor` polls the service every 3 s (first poll silent); `RegistryIntegration` writes the context menu and autostart under HKCU only; scans run in-process as the user, pause/update/settings go through the pipe (admin). Single instance via `Local\Kalkan.UI.*` mutex/event. The test project therefore targets `net10.0-windows`. See ADR 0011.
 
+- **Phase 7 (ADR 0012)**: in `Kalkan.Service`, `RansomwareDetector` (pure, sliding-window scoring, alert-only: never kills/deletes), `EntropySampler`, `ActivityMonitor` (watchers → bounded drop-oldest channel), `UsbMonitor` (5 s polling of `Removable` drives; first poll marks existing drives known). `ProtectionCore.ReportRansomware`/`HandleUsbInsertedAsync` emit `ransomware`/`usb` events (UI notifies on `ransomware`). Scan cache: `IScanCache` (Core) set post-init via `ScanOrchestrator.UseCache`; `SqliteScanCache` (Storage, schema v3 `scan_cache`) keyed by path+length+mtime+stamp (`ScanCacheStamp`: version, engines, update state, rule/db dir fingerprints); only clean, non-failed results recorded. Settings: `Ransomware`, `Usb`, `Performance`.
+
 Later phases add no placeholder projects ahead of their phase.
 
 ### Scan pipeline (spans Core + Engines + Cli)
