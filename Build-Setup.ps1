@@ -126,6 +126,7 @@ Filename: "{app}\service\kalkan.exe"; Parameters: "service install"; Flags: runh
 Filename: "sc.exe"; Parameters: "config Kalkan start= auto"; Flags: runhidden waituntilterminated
 Filename: "sc.exe"; Parameters: "failure Kalkan reset= 86400 actions= restart/5000/restart/15000/restart/60000"; Flags: runhidden waituntilterminated
 Filename: "sc.exe"; Parameters: "failureflag Kalkan 1"; Flags: runhidden waituntilterminated
+Filename: "{sys}\cmd.exe"; Parameters: "/c sc query ClamD >nul 2>&1 && (sc config ClamD start= auto & sc config Kalkan start= delayed-auto depend= ClamD) || exit /b 0"; Flags: runhidden waituntilterminated
 Filename: "{app}\service\kalkan.exe"; Parameters: "service start"; Flags: runhidden waituntilterminated
 Filename: "{app}\ui\kalkan-ui.exe"; Parameters: "--enable-autostart"; Tasks: autostart; Flags: runhidden waituntilterminated runasoriginaluser
 Filename: "{app}\ui\kalkan-ui.exe"; Parameters: "--register-shell"; Tasks: shellmenu; Flags: runhidden waituntilterminated runasoriginaluser

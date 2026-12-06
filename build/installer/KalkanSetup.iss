@@ -51,6 +51,7 @@ Name: "{autodesktop}\Kalkan Güvenlik Merkezi"; Filename: "{app}\kalkan-ui.exe";
 [Run]
 Filename: "{app}\kalkan.exe"; Parameters: "service install --binary ""{app}\kalkan-service.exe"""; Flags: runhidden waituntilterminated; Tasks: installservice; StatusMsg: "Kalkan koruma servisi kuruluyor..."
 Filename: "{sys}\sc.exe"; Parameters: "config Kalkan binPath= ""{app}\kalkan-service.exe"""; Flags: runhidden waituntilterminated; Tasks: installservice
+Filename: "{sys}\cmd.exe"; Parameters: "/c sc query ClamD >nul 2>&1 && (sc config ClamD start= auto & sc config Kalkan start= delayed-auto depend= ClamD) || exit /b 0"; Flags: runhidden waituntilterminated; Tasks: installservice
 Filename: "{sys}\sc.exe"; Parameters: "start Kalkan"; Flags: runhidden waituntilterminated; Tasks: installservice; StatusMsg: "Kalkan koruma servisi başlatılıyor..."
 Filename: "{app}\kalkan-ui.exe"; Parameters: "--register-shell"; Flags: runhidden waituntilterminated postinstall; Tasks: shellmenu; StatusMsg: "Sağ tık menüsü kaydediliyor..."
 Filename: "{app}\kalkan-ui.exe"; Parameters: "--enable-autostart"; Flags: runhidden waituntilterminated postinstall; Tasks: autostart
