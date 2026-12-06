@@ -8,6 +8,7 @@
     <AssemblyName>kalkan-ui</AssemblyName>
     <RootNamespace>Kalkan.UI</RootNamespace>
     <StartupObject>Kalkan.UI.Program</StartupObject>
+    <ApplicationIcon>Assets\kalkan.ico</ApplicationIcon>
     <Description>Kalkan masaüstü arayüzü: durum paneli, sistem tepsisi, bildirimler ve sağ tık menüsü.</Description>
   </PropertyGroup>
 

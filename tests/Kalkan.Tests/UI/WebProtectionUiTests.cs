@@ -186,6 +186,7 @@ public sealed class WebProtectionUiTests : IDisposable
                     new QuarantineViewModel(new DummyQuarantine(), _ => false),
                     new SettingsViewModel(gateway, new RegistryIntegration(regRoot + @"\C", regRoot + @"\R"), @"C:\K\kalkan-ui.exe"),
                     new WebProtectionViewModel(new FakeWebService(Path.Combine(_temp.Path, "ext"))));
+                WpfTestHost.EnsureResourcesLoaded();
                 var window = new MainWindow(models, hideOnClose: false);
                 window.ShowWebTab();
             }

@@ -18,6 +18,9 @@ internal sealed class AppController : IDisposable
     private readonly UiViewModels _models;
     private readonly ServiceMonitor _monitor;
     private readonly PipeServiceGateway _gateway;
+    private readonly WindowsActiveRansomwareService _ransomwareService;
+    private readonly LocalPasswordVaultService _passwordService;
+    private CancellationTokenSource? _clipboardClearCts;
     private readonly MainWindow _window;
     private readonly DispatcherTimer _timer;
     private readonly TrayController? _tray;
@@ -31,13 +34,25 @@ internal sealed class AppController : IDisposable
         _monitor = new ServiceMonitor(_gateway);
 
         AppPaths dataPaths = isAdmin ? AppPaths.ForService() : AppPaths.FromEnvironment();
+        AppPaths userPaths = AppPaths.FromEnvironment();
         var quarantine = new VaultQuarantineService(dataPaths);
         var main = new MainViewModel(_gateway, isAdmin, () => RelaunchElevated(executablePath));
-        var scan = new ScanViewModel(new InProcessScanRunner(AppPaths.FromEnvironment()), quarantine);
+        var scan = new ScanViewModel(new InProcessScanRunner(userPaths), quarantine);
         var quarantineModel = new QuarantineViewModel(quarantine, ConfirmDestructive);
         var settings = new SettingsViewModel(_gateway, new RegistryIntegration(), executablePath, dataPaths.AbuseChKeyPath, isAdmin);
         var web = new WebProtectionViewModel(new LocalWebProtectionService(dataPaths));
-        _models = new UiViewModels(main, scan, quarantineModel, settings, web);
+        var firewall = new FirewallViewModel(new WindowsFirewallService(dataPaths), isAdmin);
+        _ransomwareService = new WindowsActiveRansomwareService(userPaths);
+        var ransomware = new RansomwareViewModel(
+            _ransomwareService,
+            ConfirmDestructive,
+            action => app.Dispatcher.BeginInvoke(action));
+        _passwordService = new LocalPasswordVaultService(userPaths);
+        var passwords = new PasswordVaultViewModel(_passwordService, ConfirmDestructive, CopySecretWithAutoClear);
+        var privacy = new PrivacyShieldViewModel(new WindowsPrivacyShieldService());
+        var parental = new ParentalControlViewModel(new LocalParentalControlService(userPaths));
+        var vpn = new VpnCenterViewModel(new LocalVpnCenterService(userPaths));
+        _models = new UiViewModels(main, scan, quarantineModel, settings, web, firewall, ransomware, passwords, privacy, parental, vpn);
 
         bool trayMode = mode is UiMode.Open or UiMode.Tray;
         _window = new MainWindow(_models, hideOnClose: trayMode);
@@ -50,6 +65,17 @@ internal sealed class AppController : IDisposable
                 resume: () => _ = SendQuietAsync(new IpcRequest { Command = IpcCommands.Resume }),
                 exit: Exit);
         }
+
+        _ransomwareService.IncidentDetected += incident =>
+        {
+            if (!_models.Main.IsQuietMode && incident.ProcessId > 0)
+            {
+                _tray?.Notify(
+                    "Aktif Fidye Kalkanı Uyarısı",
+                    $"{incident.ProcessName} (PID {incident.ProcessId}) — {incident.StateText}: {incident.Detail}",
+                    isThreat: true);
+            }
+        };
 
         _timer = new DispatcherTimer { Interval = PollInterval };
         _timer.Tick += async (_, _) => await PollAsync();
@@ -70,6 +96,11 @@ internal sealed class AppController : IDisposable
 
         quarantineModel.Refresh();
         web.Refresh();
+        firewall.Refresh();
+        ransomware.Refresh();
+        privacy.Refresh();
+        parental.Refresh();
+        vpn.Refresh();
         _ = settings.LoadAsync();
         _timer.Start();
         _ = PollAsync();
@@ -167,6 +198,35 @@ internal sealed class AppController : IDisposable
         _app.Shutdown();
     }
 
+    private void CopySecretWithAutoClear(string secret, TimeSpan ttl)
+    {
+        Clipboard.SetText(secret);
+        _clipboardClearCts?.Cancel();
+        _clipboardClearCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _clipboardClearCts = cts;
+        _ = ClearClipboardAfterDelayAsync(secret, ttl, cts.Token);
+    }
+
+    private async Task ClearClipboardAfterDelayAsync(string copiedSecret, TimeSpan ttl, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(ttl, token);
+            await _app.Dispatcher.InvokeAsync(() =>
+            {
+                if (Clipboard.ContainsText() && string.Equals(Clipboard.GetText(), copiedSecret, StringComparison.Ordinal))
+                {
+                    Clipboard.Clear();
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Yeni kopyalama yapıldı veya uygulama kapandı.
+        }
+    }
+
     private static bool ConfirmDestructive(string text)
         => MessageBox.Show(text, "Kalkan", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
@@ -193,6 +253,10 @@ internal sealed class AppController : IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        _clipboardClearCts?.Cancel();
+        _clipboardClearCts?.Dispose();
+        _passwordService.Dispose();
+        _ransomwareService.Dispose();
         _tray?.Dispose();
     }
 }

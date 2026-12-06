@@ -52,6 +52,46 @@ public sealed partial class MainWindow : Window
         SelectSection("Web");
     }
 
+    /// <summary>Güvenlik Duvarı sekmesini öne getirir.</summary>
+    public void ShowFirewallTab()
+    {
+        NavFirewall.IsChecked = true;
+        SelectSection("Firewall");
+    }
+
+    /// <summary>Aktif Fidye Kalkanı sekmesini öne getirir.</summary>
+    public void ShowRansomwareTab()
+    {
+        NavRansomware.IsChecked = true;
+        SelectSection("Ransomware");
+    }
+
+    /// <summary>Parola Kasası sekmesini öne getirir.</summary>
+    public void ShowPasswordsTab()
+    {
+        NavPasswords.IsChecked = true;
+        SelectSection("Passwords");
+    }
+
+    /// <summary>Gizlilik Kalkanı sekmesini öne getirir.</summary>
+    /// <summary>Ebeveyn Denetimi sekmesini öne getirir.</summary>
+    /// <summary>VPN / WARP Merkezi sekmesini öne getirir.</summary>
+    public void ShowVpnTab()
+    {
+        NavVpn.IsChecked = true;
+        SelectSection("Vpn");
+    }
+    public void ShowParentalTab()
+    {
+        NavParental.IsChecked = true;
+        SelectSection("Parental");
+    }
+    public void ShowPrivacyTab()
+    {
+        NavPrivacy.IsChecked = true;
+        SelectSection("Privacy");
+    }
+
     /// <summary>Tarama sekmesine geçer ve yaygın kullanıcı klasörlerinde hızlı tarama başlatır.</summary>
     internal void StartQuickScan()
     {
@@ -85,7 +125,7 @@ public sealed partial class MainWindow : Window
 
     private void SelectSection(string section)
     {
-        if (DashboardView is null || ScanView is null || WebView is null || QuarantineView is null || SettingsView is null)
+        if (DashboardView is null || ScanView is null || WebView is null || FirewallView is null || RansomwareView is null || PasswordsView is null || PrivacyView is null || ParentalView is null || VpnView is null || QuarantineView is null || SettingsView is null)
         {
             return;
         }
@@ -93,6 +133,12 @@ public sealed partial class MainWindow : Window
         DashboardView.Visibility = section == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ScanView.Visibility = section == "Scan" ? Visibility.Visible : Visibility.Collapsed;
         WebView.Visibility = section == "Web" ? Visibility.Visible : Visibility.Collapsed;
+        FirewallView.Visibility = section == "Firewall" ? Visibility.Visible : Visibility.Collapsed;
+        RansomwareView.Visibility = section == "Ransomware" ? Visibility.Visible : Visibility.Collapsed;
+        PasswordsView.Visibility = section == "Passwords" ? Visibility.Visible : Visibility.Collapsed;
+        PrivacyView.Visibility = section == "Privacy" ? Visibility.Visible : Visibility.Collapsed;
+        ParentalView.Visibility = section == "Parental" ? Visibility.Visible : Visibility.Collapsed;
+        VpnView.Visibility = section == "Vpn" ? Visibility.Visible : Visibility.Collapsed;
         QuarantineView.Visibility = section == "Quarantine" ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = section == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
@@ -100,6 +146,12 @@ public sealed partial class MainWindow : Window
         {
             "Scan" => "Tarama Merkezi",
             "Web" => "Web Kalkanı",
+            "Firewall" => "İki Yönlü Güvenlik Duvarı",
+            "Ransomware" => "Aktif Fidye Kalkanı",
+            "Passwords" => "Parola Kasası & Dark Web",
+            "Privacy" => "Gizlilik Kalkanı (Kamera & Mikrofon)",
+            "Parental" => "Ebeveyn Denetimi",
+            "Vpn" => "Gizli Ağ / VPN Merkezi (WARP & WireGuard)",
             "Quarantine" => "Karantina Kasası",
             "Settings" => "Kalkanlar & Ayarlar",
             _ => "Genel Bakış",
@@ -175,6 +227,43 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnBlockFirewallApp(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "İnternet erişimi engellenecek uygulamayı (.exe) seçin",
+            Filter = "Uygulamalar (*.exe)|*.exe|Tüm dosyalar (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) == true && _models.Firewall is not null)
+        {
+            await _models.Firewall.BlockExecutableAsync(dialog.FileName);
+        }
+    }
+
+    private void OnImportWireGuardConf(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "WireGuard yapılandırma (.conf) dosyasını seçin",
+            Filter = "WireGuard Profilleri (*.conf)|*.conf|Tüm dosyalar (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) == true && _models.Vpn is not null)
+        {
+            _models.Vpn.ImportConfFile(dialog.FileName);
+        }
+    }
+
+    private async void OnSnapshotCustomFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Sürüm Kasası'na yedeklenecek klasörü seçin" };
+        if (dialog.ShowDialog(this) == true && _models.Ransomware is not null)
+        {
+            await _models.Ransomware.TakeSnapshotAsync([dialog.FolderName]);
+        }
+    }
+
     private async void OnScanFile(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "Taranacak dosyayı seçin", CheckFileExists = true };
@@ -217,6 +306,46 @@ public sealed partial class MainWindow : Window
         }
 
         Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+    }
+
+    private void OnMasterPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox box && _models.Passwords is not null)
+        {
+            _models.Passwords.MasterPasswordInput = box.Password;
+        }
+    }
+
+    private async void OnMasterPasswordKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _models.Passwords is not null)
+        {
+            await _models.Passwords.UnlockOrCreateCommand.ExecuteAsync();
+            if (_models.Passwords.IsUnlocked)
+            {
+                MasterPasswordBox.Clear();
+            }
+        }
+    }
+
+    private async void OnUnlockVaultClick(object sender, RoutedEventArgs e)
+    {
+        if (_models.Passwords is not null)
+        {
+            await _models.Passwords.UnlockOrCreateCommand.ExecuteAsync();
+            if (_models.Passwords.IsUnlocked)
+            {
+                MasterPasswordBox.Clear();
+            }
+        }
+    }
+
+    private async void OnBreachCheckKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _models.Passwords is not null)
+        {
+            await _models.Passwords.CheckManualBreachCommand.ExecuteAsync();
+        }
     }
 
     private void OnCheckUrlKeyDown(object sender, KeyEventArgs e)

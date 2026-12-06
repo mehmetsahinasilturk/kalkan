@@ -8,4 +8,10 @@ internal sealed record UiViewModels(
     ScanViewModel Scan,
     QuarantineViewModel Quarantine,
     SettingsViewModel Settings,
-    WebProtectionViewModel? Web = null);
+    WebProtectionViewModel? Web = null,
+    FirewallViewModel? Firewall = null,
+    RansomwareViewModel? Ransomware = null,
+    PasswordVaultViewModel? Passwords = null,
+    PrivacyShieldViewModel? Privacy = null,
+    ParentalControlViewModel? Parental = null,
+    VpnCenterViewModel? Vpn = null);

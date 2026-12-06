@@ -4,13 +4,12 @@ using System.Windows.Input;
 
 namespace Kalkan.UI.ViewModels;
 
-/// <summary>Özellik değişikliği bildiren taban sınıf.</summary>
+/// <summary>INotifyPropertyChanged temel sınıfı.</summary>
 internal abstract class ObservableObject : INotifyPropertyChanged
 {
-    /// <inheritdoc/>
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    protected bool Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value))
         {
@@ -18,26 +17,49 @@ internal abstract class ObservableObject : INotifyPropertyChanged
         }
 
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         return true;
     }
+
+    protected void NotifyPropertyChanged(string propertyName)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-/// <summary>Çalışırken kendini devre dışı bırakan eşzamansız komut.</summary>
-internal sealed class AsyncCommand(Func<Task> execute, Func<bool>? canExecute = null) : ICommand
+/// <summary>Asenkron komut sarmalayıcısı.</summary>
+internal sealed class AsyncCommand : ICommand, INotifyPropertyChanged
 {
-    private bool _running;
+    private readonly Func<Task> _execute;
+    private readonly Func<bool>? _canExecute;
+    private bool _isRunning;
 
-    /// <inheritdoc/>
+    public AsyncCommand(Func<Task> execute, Func<bool>? canExecute = null)
+    {
+        _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+        _canExecute = canExecute;
+    }
+
     public event EventHandler? CanExecuteChanged;
 
-    /// <inheritdoc/>
-    public bool CanExecute(object? parameter) => !_running && (canExecute?.Invoke() ?? true);
+    public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <inheritdoc/>
-    public async void Execute(object? parameter) => await ExecuteAsync();
+    public bool IsRunning
+    {
+        get => _isRunning;
+        private set
+        {
+            if (_isRunning != value)
+            {
+                _isRunning = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsRunning)));
+                RaiseCanExecuteChanged();
+            }
+        }
+    }
 
-    /// <summary>Komutu çalıştırır (testler bunu bekler).</summary>
+    public bool CanExecute(object? parameter) => !_isRunning && (_canExecute?.Invoke() ?? true);
+
+    public void Execute(object? parameter) => _ = ExecuteAsync();
+
     public async Task ExecuteAsync()
     {
         if (!CanExecute(null))
@@ -45,19 +67,16 @@ internal sealed class AsyncCommand(Func<Task> execute, Func<bool>? canExecute = 
             return;
         }
 
-        _running = true;
-        RaiseCanExecuteChanged();
+        IsRunning = true;
         try
         {
-            await execute();
+            await _execute();
         }
         finally
         {
-            _running = false;
-            RaiseCanExecuteChanged();
+            IsRunning = false;
         }
     }
 
-    /// <summary>Düğme durumunun yeniden değerlendirilmesini ister.</summary>
     public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }

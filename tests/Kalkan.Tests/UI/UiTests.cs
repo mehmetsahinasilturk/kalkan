@@ -365,6 +365,7 @@ public sealed class UiTests
                     new ScanViewModel(new FakeScanRunner(new ScanSummary(DateTimeOffset.UtcNow, TimeSpan.Zero, 0, 0, 0, 0, [], [], 0, false)), quarantine),
                     new QuarantineViewModel(quarantine, _ => false),
                     new SettingsViewModel(gateway, registry, @"C:\K\kalkan-ui.exe"));
+                WpfTestHost.EnsureResourcesLoaded();
                 var window = new MainWindow(models, hideOnClose: false);
                 window.DataContext.ShouldBeSameAs(models);
                 window.ShowScanTab();
