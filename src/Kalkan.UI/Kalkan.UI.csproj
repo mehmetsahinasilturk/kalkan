@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
     <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
     <ProjectReference Include="..\Kalkan.Runtime\Kalkan.Runtime.csproj" />
+    <ProjectReference Include="..\Kalkan.Updater\Kalkan.Updater.csproj" />
   </ItemGroup>
 
   <ItemGroup>

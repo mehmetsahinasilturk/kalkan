@@ -1,4 +1,5 @@
-﻿using Kalkan.Engines.ClamAV;
+using System.Security.Cryptography;
+using Kalkan.Engines.ClamAV;
 using Kalkan.Runtime;
 using Kalkan.Runtime.Ipc;
 using Kalkan.Storage.Signatures;
@@ -30,7 +31,7 @@ internal sealed class UpdateJob(ProtectionCore core, AppPaths paths, ILoggerFact
         var clamd = new ClamdClient(string.IsNullOrWhiteSpace(endpoint) ? new ClamdOptions() : ClamdOptions.Parse(endpoint));
 
         using var downloader = new SecureDownloader(paths.UpdateStagingDirectory);
-        var keyStore = new AbuseChKeyStore(paths.AbuseChKeyPath, environment);
+        var keyStore = new AbuseChKeyStore(paths.AbuseChKeyPath, environment, DataProtectionScope.LocalMachine);
         IUpdateSource[] sources =
         [
             new YaraForgeSource(downloader, new RuleDirectorySwitcher(paths.ManagedYaraDirectory), YaraForgePackage.Core),

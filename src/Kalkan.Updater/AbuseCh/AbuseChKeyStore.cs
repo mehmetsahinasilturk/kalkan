@@ -9,9 +9,9 @@ namespace Kalkan.Updater.AbuseCh;
 /// şifrelenmiş dosyaya bakar.
 /// </summary>
 /// <remarks>
-/// Anahtar ücretsizdir ve kullanıcı tarafından https://auth.abuse.ch adresinden alınır. Dosya Windows DPAPI
-/// (CurrentUser) ile şifrelenir: yalnızca aynı Windows kullanıcısı çözebilir. Anahtar günlüğe ve hata
-/// mesajlarına yazılmaz. 5. Aşamada servis kendi deposunu kullanacak.
+/// Anahtar ücretsizdir ve kullanıcı tarafından https://auth.abuse.ch adresinden alınır. Kullanıcı deposunda
+/// <see cref="DataProtectionScope.CurrentUser"/>, ACL ile korunan servis deposunda (<c>%ProgramData%\Kalkan</c>)
+/// <see cref="DataProtectionScope.LocalMachine"/> kullanılır. Anahtar günlüğe ve hata mesajlarına yazılmaz.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 public sealed class AbuseChKeyStore
@@ -22,23 +22,28 @@ public sealed class AbuseChKeyStore
     private static readonly byte[] s_entropy = "Kalkan.AbuseCh.AuthKey.v1"u8.ToArray();
     private readonly string _filePath;
     private readonly Func<string, string?> _getEnvironment;
+    private readonly DataProtectionScope _scope;
 
     /// <summary>Bir depo oluşturur.</summary>
     /// <param name="filePath">Şifreli anahtar dosyası.</param>
     /// <param name="getEnvironment">Ortam değişkeni okuyucu (testler için).</param>
-    public AbuseChKeyStore(string filePath, Func<string, string?>? getEnvironment = null)
+    /// <param name="scope">DPAPI koruma kapsamı (varsayılan geçerli kullanıcı; servis için LocalMachine).</param>
+    public AbuseChKeyStore(
+        string filePath,
+        Func<string, string?>? getEnvironment = null,
+        DataProtectionScope scope = DataProtectionScope.CurrentUser)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         _filePath = Path.GetFullPath(filePath);
         _getEnvironment = getEnvironment ?? Environment.GetEnvironmentVariable;
+        _scope = scope;
     }
 
     /// <summary>Anahtar biçimini doğrular: 20-128 karakter, yalnızca harf, rakam, tire ve alt çizgi.</summary>
-    /// <remarks>Anahtar URL yoluna girdiği için bu kısıt yol enjeksiyonunu da önler.</remarks>
     public static bool IsValidFormat(string? key)
         => AbuseChKeyFormat.IsValid(key);
 
-    /// <summary>Anahtarın kaynağı ("ortam değişkeni", "kayıtlı" veya <c>null</c>).</summary>
+    /// <summary>Anahtarın kaynağı ("ortam değişkeni", "kayıtlı (DPAPI)" veya <c>null</c>).</summary>
     public string? Describe()
         => IsValidFormat(_getEnvironment(EnvironmentVariable)?.Trim()) ? "ortam değişkeni" : File.Exists(_filePath) ? "kayıtlı (DPAPI)" : null;
 
@@ -56,18 +61,11 @@ public sealed class AbuseChKeyStore
             return null;
         }
 
-        try
-        {
-            byte[] plain = ProtectedData.Unprotect(File.ReadAllBytes(_filePath), s_entropy, DataProtectionScope.CurrentUser);
-            string key = Encoding.UTF8.GetString(plain);
-            CryptographicOperations.ZeroMemory(plain);
-            return IsValidFormat(key) ? key : null;
-        }
-        catch (CryptographicException)
-        {
-            // Başka bir kullanıcıya/makineye ait dosya: yok sayılır.
-            return null;
-        }
+        byte[] encrypted = File.ReadAllBytes(_filePath);
+        DataProtectionScope alternate = _scope == DataProtectionScope.CurrentUser
+            ? DataProtectionScope.LocalMachine
+            : DataProtectionScope.CurrentUser;
+        return TryUnprotect(encrypted, _scope) ?? TryUnprotect(encrypted, alternate);
     }
 
     /// <summary>Anahtarı şifreleyip kaydeder.</summary>
@@ -82,7 +80,7 @@ public sealed class AbuseChKeyStore
 
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         byte[] plain = Encoding.UTF8.GetBytes(key);
-        byte[] protectedBytes = ProtectedData.Protect(plain, s_entropy, DataProtectionScope.CurrentUser);
+        byte[] protectedBytes = ProtectedData.Protect(plain, s_entropy, _scope);
         CryptographicOperations.ZeroMemory(plain);
         File.WriteAllBytes(_filePath, protectedBytes);
     }
@@ -97,5 +95,20 @@ public sealed class AbuseChKeyStore
 
         File.Delete(_filePath);
         return true;
+    }
+
+    private static string? TryUnprotect(byte[] encrypted, DataProtectionScope scope)
+    {
+        try
+        {
+            byte[] plain = ProtectedData.Unprotect(encrypted, s_entropy, scope);
+            string key = Encoding.UTF8.GetString(plain);
+            CryptographicOperations.ZeroMemory(plain);
+            return IsValidFormat(key) ? key : null;
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
     }
 }

@@ -30,14 +30,14 @@ internal sealed class AppController : IDisposable
         _gateway = new PipeServiceGateway(new ServiceClient());
         _monitor = new ServiceMonitor(_gateway);
 
-        // Yönetici olarak açıldıysa servisin karantinasına bakılır; aksi halde kullanıcının kendi kasasına.
         AppPaths dataPaths = isAdmin ? AppPaths.ForService() : AppPaths.FromEnvironment();
         var quarantine = new VaultQuarantineService(dataPaths);
         var main = new MainViewModel(_gateway, isAdmin, () => RelaunchElevated(executablePath));
         var scan = new ScanViewModel(new InProcessScanRunner(AppPaths.FromEnvironment()), quarantine);
         var quarantineModel = new QuarantineViewModel(quarantine, ConfirmDestructive);
-        var settings = new SettingsViewModel(_gateway, new RegistryIntegration(), executablePath);
-        _models = new UiViewModels(main, scan, quarantineModel, settings);
+        var settings = new SettingsViewModel(_gateway, new RegistryIntegration(), executablePath, dataPaths.AbuseChKeyPath, isAdmin);
+        var web = new WebProtectionViewModel(new LocalWebProtectionService(dataPaths));
+        _models = new UiViewModels(main, scan, quarantineModel, settings, web);
 
         bool trayMode = mode is UiMode.Open or UiMode.Tray;
         _window = new MainWindow(_models, hideOnClose: trayMode);
@@ -45,6 +45,7 @@ internal sealed class AppController : IDisposable
         {
             _tray = new TrayController(
                 open: ShowWindow,
+                quickScan: StartQuickScanFromTray,
                 pause: () => _ = SendQuietAsync(new IpcRequest { Command = IpcCommands.Pause, Count = 15 }),
                 resume: () => _ = SendQuietAsync(new IpcRequest { Command = IpcCommands.Resume }),
                 exit: Exit);
@@ -68,6 +69,7 @@ internal sealed class AppController : IDisposable
         }
 
         quarantineModel.Refresh();
+        web.Refresh();
         _ = settings.LoadAsync();
         _timer.Start();
         _ = PollAsync();
@@ -89,6 +91,12 @@ internal sealed class AppController : IDisposable
         _window.Activate();
     }
 
+    private void StartQuickScanFromTray()
+    {
+        ShowWindow();
+        _window.StartQuickScan();
+    }
+
     private async Task PollAsync()
     {
         if (_polling)
@@ -101,13 +109,31 @@ internal sealed class AppController : IDisposable
         {
             ServiceSnapshot snapshot = await _monitor.PollAsync(CancellationToken.None);
             _models.Main.Apply(snapshot);
-            _tray?.SetTooltip(snapshot.Available
-                ? (snapshot.Status!.Paused ? "Kalkan: duraklatıldı" : "Kalkan: korunuyor")
-                : "Kalkan: servis çalışmıyor");
-            foreach (ProtectionEvent threat in snapshot.NewThreats)
+
+            if (!snapshot.Available || snapshot.Status is null)
             {
-                (string title, string message) = EventText.ForNotification(threat);
-                _tray?.Notify(title, message, isThreat: true);
+                _tray?.SetState(TrayState.Unavailable, "Kalkan: servis çalışmıyor");
+            }
+            else if (snapshot.Status.Paused || !snapshot.Status.RealtimeEnabled)
+            {
+                _tray?.SetState(TrayState.Paused, "Kalkan: koruma duraklatıldı");
+            }
+            else if (snapshot.NewThreats.Count > 0 || snapshot.Status.ThreatsFound > snapshot.Status.Quarantined)
+            {
+                _tray?.SetState(TrayState.Threat, "Kalkan: tehdit tespit edildi");
+            }
+            else
+            {
+                _tray?.SetState(TrayState.Protected, "Kalkan: sisteminiz korunuyor");
+            }
+
+            if (!_models.Main.IsQuietMode)
+            {
+                foreach (ProtectionEvent threat in snapshot.NewThreats)
+                {
+                    (string title, string message) = EventText.ForNotification(threat);
+                    _tray?.Notify(title, message, isThreat: true);
+                }
             }
         }
         finally
@@ -121,14 +147,17 @@ internal sealed class AppController : IDisposable
         try
         {
             IpcResponse response = await _gateway.SendAsync(request, CancellationToken.None);
-            if (!response.Ok)
+            if (!response.Ok && !_models.Main.IsQuietMode)
             {
                 _tray?.Notify("Kalkan", response.Error ?? "İşlem başarısız. Yönetici olarak açmayı deneyin.", isThreat: false);
             }
         }
         catch (ServiceUnavailableException ex)
         {
-            _tray?.Notify("Kalkan", ex.Message, isThreat: false);
+            if (!_models.Main.IsQuietMode)
+            {
+                _tray?.Notify("Kalkan", ex.Message, isThreat: false);
+            }
         }
     }
 
@@ -156,7 +185,6 @@ internal sealed class AppController : IDisposable
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            // Kullanıcı UAC isteminde "Hayır" dedi; mevcut oturum olduğu gibi sürer.
             _models.Main.RelaunchElevatedCommand.RaiseCanExecuteChanged();
         }
     }

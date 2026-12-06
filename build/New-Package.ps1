@@ -28,7 +28,7 @@ foreach ($project in 'Kalkan.Cli', 'Kalkan.Service', 'Kalkan.UI') {
     if ($LASTEXITCODE -ne 0) { throw "$project yayımlanamadı." }
 }
 
-$native = Join-Path $repo 'native\yara_x_capi.dll'
+$native = Join-Path $repo 'native\yara-x\yara_x_capi.dll'
 if (Test-Path $native) { Copy-Item $native $stage -Force }
 else { Write-Warning 'yara_x_capi.dll yok (build\Get-NativeDeps.ps1 çalıştırılmadı); YARA motoru pakette olmayacak.' }
 

@@ -294,4 +294,16 @@ public sealed class Phase7Tests : IDisposable
         command.CommandText = "SELECT count(*) FROM sqlite_master WHERE name='scan_cache'";
         Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture).ShouldBe(1);
     }
+
+    [Fact]
+    public void Developer_metadata_and_build_directories_are_ignored()
+    {
+        RansomwareDetector detector = Detector();
+        DateTimeOffset t = _time.GetUtcNow();
+
+        Feed(detector, t, 60, i => new FileActivity($@"C:\U\Desktop\Proje\.git\objects\eb\obj{i}", null, FileActivityKind.Modified, t)).ShouldBeNull();
+        Feed(detector, t, 60, i => new FileActivity($@"C:\U\Desktop\Proje\node_modules\pkg\f{i}.bin", null, FileActivityKind.Modified, t)).ShouldBeNull();
+        Feed(detector, t, 60, i => new FileActivity($@"C:\U\Desktop\Proje\obj\Debug\f{i}.cache", null, FileActivityKind.Modified, t)).ShouldBeNull();
+        detector.TrackedCount.ShouldBe(0);
+    }
 }

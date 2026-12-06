@@ -1,0 +1,10 @@
+using Kalkan.UI.ViewModels;
+
+namespace Kalkan.UI;
+
+/// <summary>Ana pencerenin bağlandığı görünüm modelleri.</summary>
+internal sealed record UiViewModels(
+    MainViewModel Main,
+    ScanViewModel Scan,
+    QuarantineViewModel Quarantine,
+    SettingsViewModel Settings);

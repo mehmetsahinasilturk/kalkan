@@ -7,4 +7,5 @@ internal sealed record UiViewModels(
     MainViewModel Main,
     ScanViewModel Scan,
     QuarantineViewModel Quarantine,
-    SettingsViewModel Settings);
+    SettingsViewModel Settings,
+    WebProtectionViewModel? Web = null);

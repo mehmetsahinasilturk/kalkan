@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>kalkan-ui</AssemblyName>
+    <RootNamespace>Kalkan.UI</RootNamespace>
+    <StartupObject>Kalkan.UI.Program</StartupObject>
+    <Description>Kalkan masaüstü arayüzü: durum paneli, sistem tepsisi, bildirimler ve sağ tık menüsü.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kalkan.Core\Kalkan.Core.csproj" />
+    <ProjectReference Include="..\Kalkan.Engines\Kalkan.Engines.csproj" />
+    <ProjectReference Include="..\Kalkan.Storage\Kalkan.Storage.csproj" />
+    <ProjectReference Include="..\Kalkan.Runtime\Kalkan.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- WPF ve WinForms birlikte kullanıldığı için ad çakışmasına yol açan örtük using'ler kaldırılır. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <InternalsVisibleTo Include="Kalkan.Tests" />
+  </ItemGroup>
+
+</Project>

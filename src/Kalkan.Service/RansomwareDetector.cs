@@ -57,6 +57,12 @@ internal sealed class RansomwareDetector
         ".mp3", ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flac", ".aac", ".ogg", ".pdf", ".docx", ".xlsx", ".pptx", ".odt", ".ods",
     };
 
+    private static readonly HashSet<string> IgnoredDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", ".hg", ".svn", ".vs", ".idea", ".next", ".nuxt", ".cache", ".venv",
+        "node_modules", "__pycache__", "obj", "bin",
+    };
+
     private static readonly HashSet<string> IgnoredExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".tmp", ".crdownload", ".part", ".partial", ".download", ".temp", ".lnk", ".ini",
@@ -100,7 +106,9 @@ internal sealed class RansomwareDetector
     {
         ArgumentNullException.ThrowIfNull(activity);
         string extension = System.IO.Path.GetExtension(activity.Path);
-        if (IgnoredExtensions.Contains(extension))
+        if (IsIgnoredDirectory(activity.Path)
+            || (activity.OldPath is not null && IsIgnoredDirectory(activity.OldPath))
+            || IgnoredExtensions.Contains(extension))
         {
             return null;
         }
@@ -118,6 +126,25 @@ internal sealed class RansomwareDetector
             Score(activity, state);
             return Evaluate(activity.At);
         }
+    }
+
+    internal static bool IsIgnoredDirectory(string path)
+    {
+        string? directory = System.IO.Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(directory))
+        {
+            return false;
+        }
+
+        foreach (string segment in directory.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (IgnoredDirectories.Contains(segment))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal static bool IsNoteName(string path)
