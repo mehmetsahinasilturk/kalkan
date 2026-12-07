@@ -1,5 +1,6 @@
 using System.Security.AccessControl;
 using System.Security.Principal;
+using Kalkan.Core.Engines;
 using Kalkan.Runtime;
 using Kalkan.Runtime.Ipc;
 using Microsoft.Extensions.Hosting;
@@ -36,7 +37,7 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
                 settings = new KalkanSettings();
             }
 
-            using var core = new ProtectionCore(paths, settings, loggerFactory);
+            using var core = new ProtectionCore(paths, settings, loggerFactory, allowDeferredClamAv: true);
             _core = core;
             await core.InitializeAsync(stoppingToken);
 
@@ -61,10 +62,38 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
                 },
                 loggerFactory.CreateLogger<PipeServer>());
             pipe.Start();
+            var healthMonitor = new EngineHealthMonitor(
+                () => core.HealthAwareEngines,
+                loggerFactory.CreateLogger<EngineHealthMonitor>());
+            core.EngineHealthChanged += (_, snapshot) =>
+            {
+                if (snapshot.State == EngineHealthState.Degraded)
+                {
+                    healthMonitor.SignalWakeUp();
+                }
+            };
+
             string engines = string.Join(", ", core.EngineDescriptions);
             LogStarted(_logger, engines);
 
-            await maintenance.RunAsync(TimeSpan.FromSeconds(30), stoppingToken);
+            using var healthStop = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            Task healthTask = healthMonitor.RunAsync(healthStop.Token);
+            try
+            {
+                await maintenance.RunAsync(TimeSpan.FromSeconds(30), stoppingToken);
+            }
+            finally
+            {
+                await healthStop.CancelAsync();
+                try
+                {
+                    await healthTask;
+                }
+                catch (OperationCanceledException)
+                {
+                    // Normal durdurma.
+                }
+            }
         }
         catch (OperationCanceledException)
         {

@@ -15,13 +15,15 @@ namespace Kalkan.Runtime;
 /// <param name="ExtraHashLists">Yalnızca bu tarama için yüklenecek hash listeleri.</param>
 /// <param name="ExtraRuleFiles">Yalnızca bu tarama için yüklenecek YARA kural dosyaları.</param>
 /// <param name="UseHeuristics">PE sezgisel motoru kullanılsın mı.</param>
+/// <param name="AllowDeferredClamAv">ClamAV başlatmada erişilemezse devre dışı bırakmak yerine arka planda yeniden bağlanmayı etkinleştirir.</param>
 internal sealed record EngineSelection(
     bool UseClamAv = true,
     bool UseYara = true,
     string? ClamdEndpoint = null,
     IReadOnlyList<string>? ExtraHashLists = null,
     IReadOnlyList<string>? ExtraRuleFiles = null,
-    bool UseHeuristics = true);
+    bool UseHeuristics = true,
+    bool AllowDeferredClamAv = false);
 
 /// <summary>
 /// CLI'nin kullandığı motorları kurar ve ömürlerini yönetir.
@@ -85,7 +87,7 @@ internal sealed class EngineSetup : IDisposable
         {
             string? endpoint = selection.ClamdEndpoint ?? getEnvironmentVariable(ClamdVariable);
             ClamdOptions options = string.IsNullOrWhiteSpace(endpoint) ? new ClamdOptions() : ClamdOptions.Parse(endpoint);
-            clamAv = new ClamAvEngine(new ClamdClient(options));
+            clamAv = new ClamAvEngine(new ClamdClient(options), selection.AllowDeferredClamAv);
         }
 
         // Hash: yerleşik → kalıcı (SQLite) → bu taramaya özel listeler.
@@ -141,7 +143,8 @@ internal sealed class EngineSetup : IDisposable
         {
             HashEngine => $"Hash ({Number(HashSignatureCount)} imza)",
             HeuristicEngine => "Sezgisel (PE)",
-            ClamAvEngine c => $"ClamAV ({c.Version ?? "?"})",
+            ClamAvEngine c when c.State == EngineHealthState.Healthy => $"ClamAV ({c.Version ?? "?"})",
+            ClamAvEngine => "ClamAV (bağlantı bekleniyor)",
             YaraEngine y => $"YARA ({Number(y.RuleCount)} kural)",
             _ => engine.Name,
         })];

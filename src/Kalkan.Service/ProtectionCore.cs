@@ -1,4 +1,5 @@
 ﻿using Kalkan.Core.Detection;
+using Kalkan.Core.Engines;
 using Kalkan.Core.Hashing;
 using Kalkan.Core.IO;
 using Kalkan.Core.Scanning;
@@ -32,6 +33,7 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
+    private readonly bool _allowDeferredClamAv;
     private readonly SemaphoreSlim _quarantineGate = new(1, 1);
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly Lock _stateGate = new();
@@ -43,7 +45,7 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
     private long _threats;
     private long _quarantined;
 
-    public ProtectionCore(AppPaths paths, KalkanSettings settings, ILoggerFactory loggerFactory, Func<string, string?>? environment = null, TimeProvider? time = null)
+    public ProtectionCore(AppPaths paths, KalkanSettings settings, ILoggerFactory loggerFactory, Func<string, string?>? environment = null, TimeProvider? time = null, bool allowDeferredClamAv = false)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(settings);
@@ -54,6 +56,7 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         _logger = loggerFactory.CreateLogger("Kalkan.Service.Core");
         _environment = environment ?? Environment.GetEnvironmentVariable;
         _time = time ?? TimeProvider.System;
+        _allowDeferredClamAv = allowDeferredClamAv;
     }
 
     /// <summary>Geçerli ayarlar.</summary>
@@ -70,6 +73,12 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
 
     /// <summary>Etkin motorların açıklamaları.</summary>
     public IReadOnlyList<string> EngineDescriptions => _engines?.Descriptions ?? [];
+
+    /// <summary>Sağlık izlemesi destekleyen etkin motorlar.</summary>
+    public IReadOnlyList<IHealthAwareEngine> HealthAwareEngines => _engines?.HealthAware ?? [];
+
+    /// <summary>Sağlık izlemeli bir motorun durumu değiştiğinde (ör. ClamAV kopma veya yeniden bağlanma) tetiklenir.</summary>
+    public event EventHandler<EngineHealthSnapshot>? EngineHealthChanged;
 
     /// <summary>İzleyicinin atılan olay sayısını bildirmesi için kanca.</summary>
     public Func<long> DroppedEvents { get; set; } = () => 0;
@@ -359,7 +368,7 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
 
     private async Task<EngineBundle> BuildEnginesAsync(CancellationToken cancellationToken)
     {
-        EngineSetup setup = EngineSetup.Create(_paths, _environment, _database!, new EngineSelection());
+        EngineSetup setup = EngineSetup.Create(_paths, _environment, _database!, new EngineSelection(AllowDeferredClamAv: _allowDeferredClamAv));
         var orchestrator = new ScanOrchestrator(
             setup.Engines, new StreamingSha256Hasher(), _loggerFactory.CreateLogger<ScanOrchestrator>(), new AuthenticodeTrustProvider());
         await orchestrator.InitializeAsync(cancellationToken);
@@ -381,7 +390,19 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
             LogEngineDisabled(_logger, engine, reason);
         }
 
-        return new EngineBundle(setup, orchestrator, descriptions, cache);
+        IReadOnlyList<IHealthAwareEngine> healthAware = [.. orchestrator.ActiveEngines.OfType<IHealthAwareEngine>()];
+        foreach (IHealthAwareEngine engine in healthAware)
+        {
+            EngineHealthSnapshot snapshot = engine.GetHealthSnapshot();
+            if (snapshot.State == EngineHealthState.Degraded)
+            {
+                LogEngineDegraded(_logger, snapshot.EngineName, snapshot.LastError ?? "bağlantı kurulamadı");
+            }
+
+            engine.HealthChanged += OnEngineHealthChanged;
+        }
+
+        return new EngineBundle(setup, orchestrator, healthAware, OnEngineHealthChanged, cache);
     }
 
     /// <summary>Veritabanı bağlantısı (güncelleyici ve zamanlayıcı kullanır).</summary>
@@ -395,10 +416,40 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         _quarantineGate.Dispose();
     }
 
-    private sealed record EngineBundle(EngineSetup Setup, ScanOrchestrator Orchestrator, IReadOnlyList<string> Descriptions, SqliteScanCache? Cache) : IDisposable
+    private void OnEngineHealthChanged(object? sender, EngineHealthSnapshot snapshot)
     {
+        if (snapshot.State == EngineHealthState.Healthy)
+        {
+            string version = snapshot.EngineVersion ?? "?";
+            Events.Add(new ProtectionEvent(_time.GetUtcNow(), "engine", Detail: $"{snapshot.EngineName} motoru yeniden bağlandı ({version})."));
+            LogEngineRecovered(_logger, snapshot.EngineName, version);
+        }
+        else if (snapshot.State == EngineHealthState.Degraded)
+        {
+            string reason = snapshot.LastError ?? "bağlantı kesildi";
+            Events.Add(new ProtectionEvent(_time.GetUtcNow(), "engine", Detail: $"{snapshot.EngineName} bağlantısı kesildi; arka planda yeniden bağlanılıyor."));
+            LogEngineDegraded(_logger, snapshot.EngineName, reason);
+        }
+
+        EngineHealthChanged?.Invoke(this, snapshot);
+    }
+
+    private sealed record EngineBundle(
+        EngineSetup Setup,
+        ScanOrchestrator Orchestrator,
+        IReadOnlyList<IHealthAwareEngine> HealthAware,
+        EventHandler<EngineHealthSnapshot> HealthHandler,
+        SqliteScanCache? Cache) : IDisposable
+    {
+        public IReadOnlyList<string> Descriptions => Setup.Describe(Orchestrator.ActiveEngines);
+
         public void Dispose()
         {
+            foreach (IHealthAwareEngine engine in HealthAware)
+            {
+                engine.HealthChanged -= HealthHandler;
+            }
+
             Cache?.Flush();
             Setup.Dispose();
         }
@@ -430,4 +481,10 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
 
     [LoggerMessage(EventId = 3109, Level = LogLevel.Warning, Message = "{Engine} motoru devre dışı: {Reason}")]
     private static partial void LogEngineDisabled(ILogger logger, string engine, string reason);
+
+    [LoggerMessage(EventId = 3110, Level = LogLevel.Warning, Message = "{Engine} bağlantısı kesildi; arka planda yeniden bağlanılıyor: {Reason}")]
+    private static partial void LogEngineDegraded(ILogger logger, string engine, string reason);
+
+    [LoggerMessage(EventId = 3111, Level = LogLevel.Information, Message = "{Engine} motoru yeniden bağlandı ({Version}).")]
+    private static partial void LogEngineRecovered(ILogger logger, string engine, string version);
 }

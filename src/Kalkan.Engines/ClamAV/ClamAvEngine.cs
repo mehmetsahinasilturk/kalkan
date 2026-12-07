@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Kalkan.Core.Detection;
 using Kalkan.Core.Engines;
 using Kalkan.Core.Scanning;
@@ -10,8 +11,10 @@ namespace Kalkan.Engines.ClamAV;
 /// <remarks>
 /// <para>
 /// clamd ayrı bir süreçtir: GPL lisansı Kalkan'a geçmez, imzaların ~1 GB belleği Kalkan'ın sürecine eklenmez
-/// ve clamd çökerse Kalkan çökmez. Başlatmada clamd'ye ulaşılamazsa motor devre dışı kalır, diğer motorlar
-/// çalışmaya devam eder.
+/// ve clamd çökerse Kalkan çökmez. <c>allowDeferredConnect</c> etkinse başlatmada veya çalışma anında
+/// clamd'ye ulaşılamadığında motor devre kesici (<see cref="EngineHealthState.Degraded"/>) durumuna geçer,
+/// diğer motorlar kesintisiz taramaya devam eder ve <see cref="ProbeHealthAsync"/> ile bağlantı geri geldiğinde
+/// motor otomatik yeniden devreye girer.
 /// </para>
 /// <para><b>Tespit adları ve yanlış pozitif politikası:</b></para>
 /// <list type="bullet">
@@ -22,7 +25,7 @@ namespace Kalkan.Engines.ClamAV;
 /// <item>Diğerleri: yüksek seviye.</item>
 /// </list>
 /// </remarks>
-public sealed class ClamAvEngine : IScanEngine
+public sealed class ClamAvEngine : IScanEngine, IHealthAwareEngine
 {
     /// <summary>Tespit adlarına eklenen önek.</summary>
     public const string ThreatPrefix = "ClamAV.";
@@ -31,12 +34,40 @@ public sealed class ClamAvEngine : IScanEngine
     public const int HeuristicScore = 40;
 
     private readonly ClamdClient _client;
+    private readonly bool _allowDeferredConnect;
+    private readonly TimeProvider _time;
+    private readonly Lock _snapshotLock = new();
 
-    /// <summary>Verilen istemciyi kullanan bir motor oluşturur.</summary>
+    private int _state;
+    private int _probing;
+    private string? _version;
+    private DateTimeOffset? _lastHealthyUtc;
+    private DateTimeOffset? _nextRetryUtc;
+    private int _consecutiveFailures;
+    private string? _lastError;
+
+    /// <summary>Verilen istemciyi kullanan bir motor oluşturur (başlatmada anında bağlantı gerektirir).</summary>
     public ClamAvEngine(ClamdClient client)
+        : this(client, allowDeferredConnect: false, timeProvider: null)
+    {
+    }
+
+    /// <summary>
+    /// Verilen istemciyi kullanan bir motor oluşturur.
+    /// </summary>
+    /// <param name="client">clamd TCP istemcisi.</param>
+    /// <param name="allowDeferredConnect">
+    /// <c>true</c> ise başlatmada bağlantı kurulamazsa istisna fırlatmak yerine <see cref="EngineHealthState.Degraded"/>
+    /// durumunda açılır ve çalışma anında yeniden bağlanmayı destekler.
+    /// </param>
+    /// <param name="timeProvider">Zaman damgaları için saat sağlayıcısı (boşsa <see cref="TimeProvider.System"/>).</param>
+    public ClamAvEngine(ClamdClient client, bool allowDeferredConnect, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         _client = client;
+        _allowDeferredConnect = allowDeferredConnect;
+        _time = timeProvider ?? TimeProvider.System;
+        _state = (int)(allowDeferredConnect ? EngineHealthState.Connecting : EngineHealthState.Healthy);
     }
 
     /// <inheritdoc/>
@@ -45,25 +76,99 @@ public sealed class ClamAvEngine : IScanEngine
     /// <inheritdoc/>
     public EngineCost Cost => EngineCost.Expensive;
 
-    /// <summary>Başlatmada okunan clamd sürümü.</summary>
-    public string? Version { get; private set; }
+    /// <summary>Başlatmada veya son sağlık yoklamasında okunan clamd sürümü.</summary>
+    public string? Version => Volatile.Read(ref _version);
+
+    /// <summary>Motorun anlık sağlık durumu.</summary>
+    public EngineHealthState State => (EngineHealthState)Volatile.Read(ref _state);
 
     /// <inheritdoc/>
-    /// <exception cref="InvalidOperationException">clamd'ye ulaşılamıyorsa (orkestratör motoru devre dışı bırakır).</exception>
+    public event EventHandler<EngineHealthSnapshot>? HealthChanged;
+
+    /// <inheritdoc/>
+    /// <exception cref="InvalidOperationException">
+    /// <c>allowDeferredConnect</c> kapalıyken clamd'ye ulaşılamıyorsa (orkestratör motoru devre dışı bırakır).
+    /// </exception>
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
         try
         {
             if (!await _client.PingAsync(cancellationToken))
             {
-                throw new InvalidOperationException($"clamd ({_client.Options}) PING'e beklenen yanıtı vermedi.");
+                string message = $"clamd ({_client.Options}) PING'e beklenen yanıtı vermedi.";
+                TransitionToDegraded(message);
+                if (!_allowDeferredConnect)
+                {
+                    throw new InvalidOperationException(message);
+                }
+
+                return;
             }
 
-            Version = await _client.GetVersionAsync(cancellationToken);
+            string version = await _client.GetVersionAsync(cancellationToken);
+            TransitionToHealthy(version);
         }
         catch (ClamdException ex)
         {
-            throw new InvalidOperationException(ex.Message, ex);
+            TransitionToDegraded(ex.Message);
+            if (!_allowDeferredConnect)
+            {
+                throw new InvalidOperationException(ex.Message, ex);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> ProbeHealthAsync(CancellationToken cancellationToken)
+    {
+        if (Interlocked.CompareExchange(ref _probing, 1, 0) != 0)
+        {
+            return State == EngineHealthState.Healthy;
+        }
+
+        try
+        {
+            if (!await _client.PingAsync(cancellationToken))
+            {
+                TransitionToDegraded($"clamd ({_client.Options}) PING'e beklenen yanıtı vermedi.");
+                return false;
+            }
+
+            string? version = Version;
+            if (State != EngineHealthState.Healthy || string.IsNullOrWhiteSpace(version))
+            {
+                version = await _client.GetVersionAsync(cancellationToken);
+            }
+
+            TransitionToHealthy(version);
+            return true;
+        }
+        catch (Exception ex) when (ex is ClamdException or SocketException or IOException or TimeoutException)
+        {
+            TransitionToDegraded(ex.Message);
+            return false;
+        }
+        finally
+        {
+            Volatile.Write(ref _probing, 0);
+        }
+    }
+
+    /// <inheritdoc/>
+    public EngineHealthSnapshot GetHealthSnapshot()
+    {
+        lock (_snapshotLock)
+        {
+            return BuildSnapshotUnsafe();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetNextRetryUtc(DateTimeOffset? nextRetryUtc)
+    {
+        lock (_snapshotLock)
+        {
+            _nextRetryUtc = nextRetryUtc;
         }
     }
 
@@ -71,6 +176,11 @@ public sealed class ClamAvEngine : IScanEngine
     public async ValueTask<EngineResult> ScanAsync(ScanTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+
+        if (_allowDeferredConnect && State != EngineHealthState.Healthy)
+        {
+            return EngineResult.NotScanned("ClamAV bağlantısı bekleniyor.");
+        }
 
         if (target.Length > _client.Options.MaxStreamBytes)
         {
@@ -83,8 +193,14 @@ public sealed class ClamAvEngine : IScanEngine
             await using Stream content = target.OpenRead();
             result = await _client.ScanStreamAsync(content, cancellationToken);
         }
-        catch (ClamdException ex)
+        catch (Exception ex) when (ex is ClamdException or SocketException or IOException or TimeoutException)
         {
+            if (_allowDeferredConnect)
+            {
+                TransitionToDegraded(ex.Message);
+                return EngineResult.NotScanned("ClamAV geçici olarak erişilemez; yeniden bağlanılıyor.");
+            }
+
             return EngineResult.Failed(ex.Message);
         }
 
@@ -100,6 +216,69 @@ public sealed class ClamAvEngine : IScanEngine
         ClamdScanStatus.Found => EngineResult.Detected(ThreatPrefix + result.Signature, SeverityOf(result.Signature!)),
         _ => EngineResult.Failed($"clamd hatası: {result.RawResponse}"),
     };
+
+    private void TransitionToHealthy(string? version)
+    {
+        EngineHealthSnapshot? changedSnapshot = null;
+        DateTimeOffset now = _time.GetUtcNow();
+
+        lock (_snapshotLock)
+        {
+            var previous = (EngineHealthState)Volatile.Read(ref _state);
+            if (!string.IsNullOrWhiteSpace(version))
+            {
+                Volatile.Write(ref _version, version);
+            }
+
+            Volatile.Write(ref _state, (int)EngineHealthState.Healthy);
+            _lastHealthyUtc = now;
+            _nextRetryUtc = null;
+            _consecutiveFailures = 0;
+            _lastError = null;
+
+            if (previous != EngineHealthState.Healthy)
+            {
+                changedSnapshot = BuildSnapshotUnsafe();
+            }
+        }
+
+        if (changedSnapshot is not null)
+        {
+            HealthChanged?.Invoke(this, changedSnapshot);
+        }
+    }
+
+    private void TransitionToDegraded(string errorMessage)
+    {
+        EngineHealthSnapshot? changedSnapshot = null;
+
+        lock (_snapshotLock)
+        {
+            var previous = (EngineHealthState)Volatile.Read(ref _state);
+            Volatile.Write(ref _state, (int)EngineHealthState.Degraded);
+            _consecutiveFailures++;
+            _lastError = errorMessage;
+
+            if (previous != EngineHealthState.Degraded)
+            {
+                changedSnapshot = BuildSnapshotUnsafe();
+            }
+        }
+
+        if (changedSnapshot is not null)
+        {
+            HealthChanged?.Invoke(this, changedSnapshot);
+        }
+    }
+
+    private EngineHealthSnapshot BuildSnapshotUnsafe() => new(
+        EngineName: Name,
+        State: (EngineHealthState)Volatile.Read(ref _state),
+        EngineVersion: Volatile.Read(ref _version),
+        LastHealthyUtc: _lastHealthyUtc,
+        NextRetryUtc: _nextRetryUtc,
+        ConsecutiveFailures: _consecutiveFailures,
+        LastError: _lastError);
 
     private static Severity SeverityOf(string signature)
     {
