@@ -79,6 +79,9 @@ internal sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<string> ActiveEngines { get; } = [];
 
+    /// <summary>Ana ekranda canlı durum rengiyle gösterilen motor rozetleri.</summary>
+    public ObservableCollection<EngineBadge> EngineBadges { get; } = [];
+
     public AsyncCommand PauseCommand { get; }
 
     public AsyncCommand ResumeCommand { get; }
@@ -236,6 +239,7 @@ internal sealed class MainViewModel : ObservableObject
             if (ActiveEngines.Count > 0)
             {
                 ActiveEngines.Clear();
+                EngineBadges.Clear();
             }
 
             return;
@@ -300,9 +304,11 @@ internal sealed class MainViewModel : ObservableObject
         }
 
         ActiveEngines.Clear();
+        EngineBadges.Clear();
         foreach (string engine in engines)
         {
             ActiveEngines.Add(engine);
+            EngineBadges.Add(EngineBadge.FromDescription(engine));
         }
     }
 

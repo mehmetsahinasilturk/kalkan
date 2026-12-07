@@ -562,17 +562,54 @@
               <TextBlock Text="{Binding Main.HeroSubtitle}" FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Main.ServiceText}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap" />
 
-              <ItemsControl ItemsSource="{Binding Main.ActiveEngines}" Margin="0,10,0,0">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border Background="{StaticResource AccentBlueSoft}" BorderBrush="{StaticResource AccentBlue}" BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,6,4">
-                      <TextBlock Text="{Binding}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBlue}" />
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
+              <ItemsControl ItemsSource="{Binding Main.EngineBadges}" Margin="0,10,0,0">
+                  <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                          <Border BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,6,4" ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200">
+                              <Border.Style>
+                                  <Style TargetType="Border">
+                                      <Setter Property="Background" Value="{StaticResource AccentEmeraldSoft}" />
+                                      <Setter Property="BorderBrush" Value="{StaticResource AccentEmerald}" />
+                                      <Style.Triggers>
+                                          <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                              <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
+                                              <Setter Property="BorderBrush" Value="{StaticResource AccentAmber}" />
+                                          </DataTrigger>
+                                      </Style.Triggers>
+                                  </Style>
+                              </Border.Style>
+                              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                  <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                                      <Ellipse.Style>
+                                          <Style TargetType="Ellipse">
+                                              <Setter Property="Fill" Value="{StaticResource AccentEmerald}" />
+                                              <Style.Triggers>
+                                                  <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                                      <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                                                  </DataTrigger>
+                                              </Style.Triggers>
+                                          </Style>
+                                      </Ellipse.Style>
+                                  </Ellipse>
+                                  <TextBlock Text="{Binding Text}" FontSize="11" FontWeight="SemiBold">
+                                      <TextBlock.Style>
+                                          <Style TargetType="TextBlock">
+                                              <Setter Property="Foreground" Value="{StaticResource AccentEmerald}" />
+                                              <Style.Triggers>
+                                                  <DataTrigger Binding="{Binding IsPending}" Value="True">
+                                                      <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
+                                                  </DataTrigger>
+                                              </Style.Triggers>
+                                          </Style>
+                                      </TextBlock.Style>
+                                  </TextBlock>
+                              </StackPanel>
+                          </Border>
+                      </DataTemplate>
+                  </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
 
