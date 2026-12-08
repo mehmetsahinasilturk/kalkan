@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
 
     private readonly UiViewModels _models;
     private bool _isLightTheme;
+    private int _themeIndex;
 
     internal MainWindow(UiViewModels models, bool hideOnClose)
     {
@@ -160,36 +161,190 @@ public sealed partial class MainWindow : Window
 
     private void OnToggleTheme(object sender, RoutedEventArgs e)
     {
-        _isLightTheme = !_isLightTheme;
-        if (_isLightTheme)
+        _themeIndex = (_themeIndex + 1) % 4;
+        ApplyTheme(_themeIndex);
+    }
+
+    private void ApplyTheme(int themeIndex)
+    {
+        static System.Windows.Media.SolidColorBrush Solid(byte r, byte g, byte b, byte a = 255)
         {
-            Resources["BgWindow"] = CreateBrush(0xF3, 0xF6, 0xFA);
-            Resources["BgSidebar"] = CreateBrush(0xFF, 0xFF, 0xFF);
-            Resources["BgCard"] = CreateBrush(0xFF, 0xFF, 0xFF);
-            Resources["BgCardAlt"] = CreateBrush(0xF8, 0xFA, 0xFC);
-            Resources["BgInput"] = CreateBrush(0xF1, 0xF5, 0xF9);
-            Resources["BorderSubtle"] = CreateBrush(0xDC, 0xE3, 0xEE);
-            Resources["TextPrimary"] = CreateBrush(0x0F, 0x17, 0x2A);
-            Resources["TextSecondary"] = CreateBrush(0x47, 0x55, 0x69);
-            Resources["TextMuted"] = CreateBrush(0x64, 0x74, 0x8B);
-            Resources["RowHover"] = CreateBrush(0xEE, 0xF4, 0xFF);
-            Resources["NavActiveBg"] = CreateBrush(0xE6, 0xF0, 0xFF);
-            ThemeToggleButton.Content = "Koyu Tema";
+            var br = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b));
+            br.Freeze();
+            return br;
         }
-        else
+
+        static System.Windows.Media.LinearGradientBrush Grad(
+            System.Windows.Media.Color c1,
+            System.Windows.Media.Color c2,
+            System.Windows.Media.Color? c3 = null)
         {
-            Resources["BgWindow"] = CreateBrush(0x0B, 0x0F, 0x19);
-            Resources["BgSidebar"] = CreateBrush(0x0F, 0x16, 0x24);
-            Resources["BgCard"] = CreateBrush(0x14, 0x1D, 0x2E);
-            Resources["BgCardAlt"] = CreateBrush(0x1A, 0x25, 0x3A);
-            Resources["BgInput"] = CreateBrush(0x0C, 0x13, 0x22);
-            Resources["BorderSubtle"] = CreateBrush(0x24, 0x32, 0x4D);
-            Resources["TextPrimary"] = CreateBrush(0xF1, 0xF5, 0xF9);
-            Resources["TextSecondary"] = CreateBrush(0x94, 0xA3, 0xB8);
-            Resources["TextMuted"] = CreateBrush(0x64, 0x74, 0x8B);
-            Resources["RowHover"] = CreateBrush(0x1F, 0x2D, 0x47);
-            Resources["NavActiveBg"] = CreateBrush(0x1B, 0x2A, 0x44);
-            ThemeToggleButton.Content = "Açık Tema";
+            var br = new System.Windows.Media.LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1),
+            };
+            if (c3.HasValue)
+            {
+                br.GradientStops.Add(new System.Windows.Media.GradientStop(c1, 0));
+                br.GradientStops.Add(new System.Windows.Media.GradientStop(c2, 0.52));
+                br.GradientStops.Add(new System.Windows.Media.GradientStop(c3.Value, 1));
+            }
+            else
+            {
+                br.GradientStops.Add(new System.Windows.Media.GradientStop(c1, 0));
+                br.GradientStops.Add(new System.Windows.Media.GradientStop(c2, 1));
+            }
+
+            br.Freeze();
+            return br;
+        }
+
+        static System.Windows.Media.Effects.DropShadowEffect Glow(byte r, byte g, byte b, double blur, double opacity)
+        {
+            var fx = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = System.Windows.Media.Color.FromRgb(r, g, b),
+                BlurRadius = blur,
+                ShadowDepth = 0,
+                Opacity = opacity,
+            };
+            fx.Freeze();
+            return fx;
+        }
+
+        _isLightTheme = themeIndex == 3;
+
+        switch (themeIndex)
+        {
+            case 1: // Siber Safir (SOC / Fintech Mavi)
+                Resources["BgWindow"] = Solid(0x05, 0x09, 0x14);
+                Resources["BgSidebar"] = Solid(0x08, 0x0F, 0x1E);
+                Resources["BgCard"] = Solid(0x0D, 0x18, 0x2C);
+                Resources["BgCardAlt"] = Solid(0x13, 0x22, 0x3D);
+                Resources["BgInput"] = Solid(0x09, 0x11, 0x22);
+                Resources["BorderSubtle"] = Solid(0x1E, 0x35, 0x5A);
+                Resources["TextPrimary"] = Solid(0xF1, 0xF5, 0xF9);
+                Resources["TextSecondary"] = Solid(0x94, 0xA3, 0xB8);
+                Resources["TextMuted"] = Solid(0x64, 0x74, 0x8B);
+                Resources["RowHover"] = Solid(0x16, 0x29, 0x4A);
+                Resources["NavActiveBg"] = Solid(0x10, 0x2A, 0x4C);
+                Resources["HeroBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x0C, 0x21, 0x42),
+                    System.Windows.Media.Color.FromRgb(0x09, 0x15, 0x2B),
+                    System.Windows.Media.Color.FromRgb(0x0A, 0x24, 0x3C));
+                Resources["HeroBorder"] = Solid(0x28, 0x5E, 0x94);
+                Resources["SidebarCardBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x0B, 0x20, 0x3B),
+                    System.Windows.Media.Color.FromRgb(0x08, 0x13, 0x26));
+                Resources["AmbientGlowBrush"] = Solid(0x38, 0xBD, 0xF8, 0x34);
+                Resources["ThemeAccent"] = Solid(0x38, 0xBD, 0xF8);
+                Resources["AccentEmerald"] = Solid(0x10, 0xE8, 0x9A);
+                Resources["AccentEmeraldSoft"] = Solid(0x10, 0xE8, 0x9A, 0x1E);
+                Resources["PrimaryButtonBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x02, 0x84, 0xC7),
+                    System.Windows.Media.Color.FromRgb(0x0E, 0xA5, 0xE9),
+                    System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8));
+                Resources["PrimaryButtonEffect"] = Glow(0x38, 0xBD, 0xF8, 22, 0.45);
+                Resources["IndicatorEffect"] = Glow(0x38, 0xBD, 0xF8, 10, 0.85);
+                ThemeToggleButton.Content = "Siber Safir";
+                break;
+
+            case 2: // Gece Ametist (Modern Studio Mor)
+                Resources["BgWindow"] = Solid(0x09, 0x06, 0x12);
+                Resources["BgSidebar"] = Solid(0x0F, 0x0A, 0x1D);
+                Resources["BgCard"] = Solid(0x16, 0x10, 0x29);
+                Resources["BgCardAlt"] = Solid(0x1F, 0x17, 0x38);
+                Resources["BgInput"] = Solid(0x10, 0x0B, 0x20);
+                Resources["BorderSubtle"] = Solid(0x34, 0x25, 0x5C);
+                Resources["TextPrimary"] = Solid(0xF5, 0xF3, 0xFF);
+                Resources["TextSecondary"] = Solid(0xA7, 0x9B, 0xC4);
+                Resources["TextMuted"] = Solid(0x76, 0x69, 0x96);
+                Resources["RowHover"] = Solid(0x24, 0x1A, 0x42);
+                Resources["NavActiveBg"] = Solid(0x26, 0x18, 0x4A);
+                Resources["HeroBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x24, 0x14, 0x47),
+                    System.Windows.Media.Color.FromRgb(0x13, 0x0D, 0x26),
+                    System.Windows.Media.Color.FromRgb(0x1E, 0x13, 0x3D));
+                Resources["HeroBorder"] = Solid(0x63, 0x3F, 0xA3);
+                Resources["SidebarCardBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x1E, 0x12, 0x3B),
+                    System.Windows.Media.Color.FromRgb(0x11, 0x0B, 0x24));
+                Resources["AmbientGlowBrush"] = Solid(0xA8, 0x55, 0xF7, 0x34);
+                Resources["ThemeAccent"] = Solid(0xC0, 0x84, 0xFC);
+                Resources["AccentEmerald"] = Solid(0x10, 0xE8, 0x9A);
+                Resources["AccentEmeraldSoft"] = Solid(0x10, 0xE8, 0x9A, 0x1E);
+                Resources["PrimaryButtonBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x7C, 0x3A, 0xED),
+                    System.Windows.Media.Color.FromRgb(0x93, 0x33, 0xEA),
+                    System.Windows.Media.Color.FromRgb(0xC0, 0x84, 0xFC));
+                Resources["PrimaryButtonEffect"] = Glow(0xA8, 0x55, 0xF7, 22, 0.45);
+                Resources["IndicatorEffect"] = Glow(0xC0, 0x84, 0xFC, 10, 0.85);
+                ThemeToggleButton.Content = "Gece Ametist";
+                break;
+
+            case 3: // Açık Tema (Yüksek Kontrastlı Buzul Beyazı)
+                Resources["BgWindow"] = Solid(0xF3, 0xF6, 0xFA);
+                Resources["BgSidebar"] = Solid(0xFF, 0xFF, 0xFF);
+                Resources["BgCard"] = Solid(0xFF, 0xFF, 0xFF);
+                Resources["BgCardAlt"] = Solid(0xF8, 0xFA, 0xFC);
+                Resources["BgInput"] = Solid(0xF1, 0xF5, 0xF9);
+                Resources["BorderSubtle"] = Solid(0xDC, 0xE3, 0xEE);
+                Resources["TextPrimary"] = Solid(0x0F, 0x17, 0x2A);
+                Resources["TextSecondary"] = Solid(0x47, 0x55, 0x69);
+                Resources["TextMuted"] = Solid(0x64, 0x74, 0x8B);
+                Resources["RowHover"] = Solid(0xEE, 0xF4, 0xFF);
+                Resources["NavActiveBg"] = Solid(0xE6, 0xF7, 0xF0);
+                Resources["HeroBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0xFF, 0xFF, 0xFF),
+                    System.Windows.Media.Color.FromRgb(0xF4, 0xFD, 0xF8));
+                Resources["HeroBorder"] = Solid(0xA7, 0xE0, 0xC7);
+                Resources["SidebarCardBg"] = Solid(0xF0, 0xFD, 0xF4);
+                Resources["AmbientGlowBrush"] = System.Windows.Media.Brushes.Transparent;
+                Resources["ThemeAccent"] = Solid(0x05, 0x96, 0x69);
+                Resources["AccentEmerald"] = Solid(0x05, 0x96, 0x69);
+                Resources["AccentEmeraldSoft"] = Solid(0x05, 0x96, 0x69, 0x1C);
+                Resources["PrimaryButtonBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x05, 0x96, 0x69),
+                    System.Windows.Media.Color.FromRgb(0x10, 0xB9, 0x81),
+                    System.Windows.Media.Color.FromRgb(0x0D, 0x94, 0x88));
+                Resources["PrimaryButtonEffect"] = Glow(0x05, 0x96, 0x69, 14, 0.25);
+                Resources["IndicatorEffect"] = Glow(0x05, 0x96, 0x69, 6, 0.35);
+                ThemeToggleButton.Content = "Açık Tema";
+                break;
+
+            default: // 0: Obsidyen Neon (Zümrüt Siber)
+                Resources["BgWindow"] = Solid(0x05, 0x0A, 0x0E);
+                Resources["BgSidebar"] = Solid(0x07, 0x0E, 0x13);
+                Resources["BgCard"] = Solid(0x0C, 0x17, 0x1E);
+                Resources["BgCardAlt"] = Solid(0x10, 0x20, 0x29);
+                Resources["BgInput"] = Solid(0x08, 0x11, 0x17);
+                Resources["BorderSubtle"] = Solid(0x1A, 0x35, 0x3D);
+                Resources["TextPrimary"] = Solid(0xF1, 0xF5, 0xF9);
+                Resources["TextSecondary"] = Solid(0x94, 0xA3, 0xB8);
+                Resources["TextMuted"] = Solid(0x64, 0x74, 0x8B);
+                Resources["RowHover"] = Solid(0x12, 0x26, 0x30);
+                Resources["NavActiveBg"] = Solid(0x10, 0x2C, 0x2A);
+                Resources["HeroBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x0B, 0x23, 0x28),
+                    System.Windows.Media.Color.FromRgb(0x07, 0x13, 0x19),
+                    System.Windows.Media.Color.FromRgb(0x0A, 0x22, 0x20));
+                Resources["HeroBorder"] = Solid(0x26, 0x68, 0x5E);
+                Resources["SidebarCardBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x0A, 0x23, 0x21),
+                    System.Windows.Media.Color.FromRgb(0x06, 0x12, 0x17));
+                Resources["AmbientGlowBrush"] = Solid(0x10, 0xE8, 0x9A, 0x34);
+                Resources["ThemeAccent"] = Solid(0x10, 0xE8, 0x9A);
+                Resources["AccentEmerald"] = Solid(0x10, 0xE8, 0x9A);
+                Resources["AccentEmeraldSoft"] = Solid(0x10, 0xE8, 0x9A, 0x1E);
+                Resources["PrimaryButtonBg"] = Grad(
+                    System.Windows.Media.Color.FromRgb(0x0A, 0xB6, 0x7A),
+                    System.Windows.Media.Color.FromRgb(0x12, 0xDC, 0x8E),
+                    System.Windows.Media.Color.FromRgb(0x25, 0xF5, 0xAA));
+                Resources["PrimaryButtonEffect"] = Glow(0x10, 0xE8, 0x9A, 22, 0.48);
+                Resources["IndicatorEffect"] = Glow(0x10, 0xE8, 0x9A, 10, 0.85);
+                ThemeToggleButton.Content = "Obsidyen";
+                break;
         }
 
         ApplyTitleBarTheme();

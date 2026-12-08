@@ -4,25 +4,44 @@
     <BooleanToVisibilityConverter x:Key="BoolToVis" />
 
     <!-- Obsidian Koyu Tema Paleti (Tema düğmesiyle anlık değişir) -->
-    <SolidColorBrush x:Key="BgWindow" Color="#0B0F19" />
-    <SolidColorBrush x:Key="BgSidebar" Color="#0F1624" />
-    <SolidColorBrush x:Key="BgCard" Color="#141D2E" />
-    <SolidColorBrush x:Key="BgCardAlt" Color="#1A253A" />
-    <SolidColorBrush x:Key="BgInput" Color="#0C1322" />
-    <SolidColorBrush x:Key="BorderSubtle" Color="#24324D" />
+    <SolidColorBrush x:Key="BgWindow" Color="#050A0E" />
+    <SolidColorBrush x:Key="BgSidebar" Color="#070E13" />
+    <SolidColorBrush x:Key="BgCard" Color="#0C171E" />
+    <SolidColorBrush x:Key="BgCardAlt" Color="#102029" />
+    <SolidColorBrush x:Key="BgInput" Color="#081117" />
+    <SolidColorBrush x:Key="BorderSubtle" Color="#1A353D" />
     <SolidColorBrush x:Key="TextPrimary" Color="#F1F5F9" />
     <SolidColorBrush x:Key="TextSecondary" Color="#94A3B8" />
     <SolidColorBrush x:Key="TextMuted" Color="#64748B" />
-    <SolidColorBrush x:Key="RowHover" Color="#1F2D47" />
-    <SolidColorBrush x:Key="NavActiveBg" Color="#1B2A44" />
+    <SolidColorBrush x:Key="RowHover" Color="#122630" />
+    <SolidColorBrush x:Key="NavActiveBg" Color="#102C2A" />
+    <LinearGradientBrush x:Key="HeroBg" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#0B2328" Offset="0" />
+      <GradientStop Color="#071319" Offset="0.52" />
+      <GradientStop Color="#0A2220" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="HeroBorder" Color="#26685E" />
+    <LinearGradientBrush x:Key="SidebarCardBg" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#0A2321" Offset="0" />
+      <GradientStop Color="#061217" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="AmbientGlowBrush" Color="#3410E89A" />
+    <SolidColorBrush x:Key="ThemeAccent" Color="#10E89A" />
+    <LinearGradientBrush x:Key="PrimaryButtonBg" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#0AB67A" Offset="0" />
+      <GradientStop Color="#12DC8E" Offset="0.52" />
+      <GradientStop Color="#25F5AA" Offset="1" />
+    </LinearGradientBrush>
+    <DropShadowEffect x:Key="PrimaryButtonEffect" Color="#10E89A" BlurRadius="22" ShadowDepth="0" Opacity="0.48" />
+    <DropShadowEffect x:Key="IndicatorEffect" Color="#10E89A" BlurRadius="10" ShadowDepth="0" Opacity="0.85" />
 
     <!-- Güvenlik Semantik Renkleri -->
     <SolidColorBrush x:Key="AccentBlue" Color="#3B82F6" />
     <SolidColorBrush x:Key="AccentBlueHover" Color="#2563EB" />
     <SolidColorBrush x:Key="AccentBlueSoft" Color="#223B82F6" />
-    <SolidColorBrush x:Key="AccentEmerald" Color="#10B981" />
+    <SolidColorBrush x:Key="AccentEmerald" Color="#10E89A" />
     <SolidColorBrush x:Key="AccentEmeraldHover" Color="#059669" />
-    <SolidColorBrush x:Key="AccentEmeraldSoft" Color="#2210B981" />
+    <SolidColorBrush x:Key="AccentEmeraldSoft" Color="#1E10E89A" />
     <SolidColorBrush x:Key="AccentAmber" Color="#F59E0B" />
     <SolidColorBrush x:Key="AccentAmberSoft" Color="#24F59E0B" />
     <SolidColorBrush x:Key="AccentCrimson" Color="#EF4444" />
@@ -33,7 +52,7 @@
       <Setter Property="Background" Value="{DynamicResource BgCard}" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="CornerRadius" Value="14" />
       <Setter Property="Padding" Value="18" />
     </Style>
 
@@ -42,31 +61,34 @@
       <Setter Property="Background" Value="{DynamicResource BgCard}" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Padding" Value="14,10" />
     </Style>
 
     <!-- Birincil Düğme (Zümrüt) -->
     <Style x:Key="PrimaryButton" TargetType="Button">
-      <Setter Property="Background" Value="{StaticResource AccentEmerald}" />
       <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Padding" Value="16,9" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="Padding" Value="16,11" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource PrimaryButtonBg}" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="11" Padding="{TemplateBinding Padding}" BorderBrush="#55FFFFFF" BorderThickness="0,1,0,0" Effect="{DynamicResource PrimaryButtonEffect}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Root" Property="Background" Value="{StaticResource AccentEmeraldHover}" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.93" />
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Root" Property="Opacity" Value="0.82" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.48" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -109,13 +131,13 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Root" Property="Background" Value="{DynamicResource RowHover}" />
-                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource AccentBlue}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ThemeAccent}" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Root" Property="Opacity" Value="0.4" />
@@ -148,7 +170,7 @@
                 <Setter Property="Foreground" Value="#FFFFFF" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                <Setter TargetName="Root" Property="Opacity" Value="0.64" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -167,13 +189,13 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Root" Background="Transparent" CornerRadius="9" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Root" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
               <Grid>
                 <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="4" />
+                  <ColumnDefinition Width="5" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border x:Name="Indicator" Width="3" Height="18" CornerRadius="2" Background="{StaticResource AccentEmerald}" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                <Border x:Name="Indicator" Width="3" Height="20" CornerRadius="2" Background="{DynamicResource ThemeAccent}" Effect="{DynamicResource IndicatorEffect}" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" />
               </Grid>
             </Border>
@@ -184,6 +206,7 @@
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Root" Property="Background" Value="{DynamicResource NavActiveBg}" />
+                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource HeroBorder}" />
                 <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -214,7 +237,7 @@
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentEmerald}" />
+                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentEmerald}" />
                 <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
@@ -339,8 +362,8 @@
         </Grid.RowDefinitions>
 
         <StackPanel Orientation="Horizontal" Margin="4,0,0,26">
-          <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource AccentEmeraldSoft}" BorderBrush="{StaticResource AccentEmerald}" BorderThickness="1.2">
-            <Path Data="M12,2 L21,5.5 L20,13.5 C19.5,17.8 16.2,20.8 12,22 C7.8,20.8 4.5,17.8 4,13.5 L3,5.5 Z" Fill="{StaticResource AccentEmerald}" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentEmeraldSoft}" BorderBrush="{DynamicResource AccentEmerald}" BorderThickness="1.2">
+            <Path Data="M12,2 L21,5.5 L20,13.5 C19.5,17.8 16.2,20.8 12,22 C7.8,20.8 4.5,17.8 4,13.5 L3,5.5 Z" Fill="{DynamicResource AccentEmerald}" Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="KALKAN" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" />
@@ -429,7 +452,7 @@
           </RadioButton>
         </StackPanel>
 
-        <Border Grid.Row="2" Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="12">
+        <Border Grid.Row="2" Background="{DynamicResource SidebarCardBg}" BorderBrush="{DynamicResource HeroBorder}" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="12,8,12,14">
           <StackPanel>
             <StackPanel Orientation="Horizontal">
               <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
@@ -438,7 +461,7 @@
                     <Setter Property="Fill" Value="{StaticResource AccentCrimson}" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
-                        <Setter Property="Fill" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
                         <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
@@ -473,24 +496,70 @@
           <TextBlock x:Name="TopBarTitle" Text="Genel Bakış" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
 
           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="10,4" Margin="0,0,10,0">
+            <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="11" Padding="12,5" Margin="0,0,10,0">
               <CheckBox IsChecked="{Binding Main.IsQuietMode}" Style="{StaticResource ToggleSwitch}" FontSize="12">
                 <TextBlock Text="Sessiz Mod" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
               </CheckBox>
             </Border>
 
-            <Button x:Name="ThemeToggleButton" Content="Açık Tema" Style="{StaticResource SecondaryButton}" Click="OnToggleTheme" Margin="0,0,10,0" />
+            <Button x:Name="ThemeToggleButton" Content="Obsidyen" ToolTip="Tema değiştir: Obsidyen Neon → Siber Safir → Gece Ametist → Açık Tema" Click="OnToggleTheme" Margin="0,0,10,0" Cursor="Hand"
+                    Background="{DynamicResource BgCard}" Foreground="{DynamicResource TextPrimary}"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" FontSize="12" FontWeight="SemiBold" Padding="12,6">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Path Data="M12,7 A5,5 0 1,0 12,17 A5,5 0 1,0 12,7 M12,2 L12,4 M12,20 L12,22 M4.9,4.9 L6.3,6.3 M17.7,17.7 L19.1,19.1 M2,12 L4,12 M20,12 L22,12 M4.9,19.1 L6.3,17.7 M17.7,6.3 L19.1,4.9"
+                            Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource TextSecondary}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,7,0" VerticalAlignment="Center" />
+                      <ContentPresenter VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                      <Setter TargetName="Root" Property="Background" Value="{DynamicResource RowHover}" />
+                      <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ThemeAccent}" />
+                    </Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
 
-            <Border Background="{StaticResource AccentEmeraldSoft}" BorderBrush="{StaticResource AccentEmerald}" BorderThickness="1" CornerRadius="8" Padding="10,6" Visibility="{Binding Main.IsAdministrator, Converter={StaticResource BoolToVis}}">
-              <TextBlock Text="Yönetici Modu" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentEmerald}" />
+            <Border Background="#1410E89A" BorderBrush="{DynamicResource AccentEmerald}" BorderThickness="1" CornerRadius="10" Padding="11,6" Visibility="{Binding Main.IsAdministrator, Converter={StaticResource BoolToVis}}">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="M12,2 L20,5.2 L19,13 C18.5,17.2 15.5,20.2 12,21.5 C8.5,20.2 5.5,17.2 5,13 L4,5.2 Z M9.5,12 L11.3,13.8 L15,10"
+                      Width="13" Height="14" Stretch="Uniform" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.8" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <TextBlock Text="Yönetici Modu" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentEmerald}" VerticalAlignment="Center" />
+              </StackPanel>
             </Border>
 
-            <Button Content="Yönetici olarak aç" Command="{Binding Main.RelaunchElevatedCommand}">
+            <Button Command="{Binding Main.RelaunchElevatedCommand}" Cursor="Hand">
               <Button.Style>
-                <Style TargetType="Button" BasedOn="{StaticResource AccentButton}">
-                  <Setter Property="Padding" Value="12,7" />
-                  <Setter Property="FontSize" Value="12" />
+                <Style TargetType="Button">
                   <Setter Property="Visibility" Value="Visible" />
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root" Background="#102C28" BorderBrush="{DynamicResource AccentEmerald}" BorderThickness="1" CornerRadius="10" Padding="12,6">
+                          <Border.Effect>
+                            <DropShadowEffect Color="#10E89A" BlurRadius="12" ShadowDepth="0" Opacity="0.35" />
+                          </Border.Effect>
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="M12,2 L20,5.2 L19,13 C18.5,17.2 15.5,20.2 12,21.5 C8.5,20.2 5.5,17.2 5,13 L4,5.2 Z M9.5,12 L11.3,13.8 L15,10"
+                                  Width="14" Height="15" Stretch="Uniform" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.8" Fill="#2210E89A" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,7,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Yönetici olarak aç" FontSize="12" FontWeight="SemiBold" Foreground="#F1F5F9" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="#163D37" />
+                          </Trigger>
+                          <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="Opacity" Value="0.85" />
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
                   <Style.Triggers>
                     <DataTrigger Binding="{Binding Main.IsAdministrator}" Value="True">
                       <Setter Property="Visibility" Value="Collapsed" />
@@ -511,9 +580,18 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <!-- Arka Plan Zümrüt Ortam Parıltıları -->
+        <Grid x:Name="AmbientGlowLayer" Grid.RowSpan="4" Panel.ZIndex="-1" IsHitTestVisible="False">
+          <Ellipse Width="540" Height="220" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-75,60,0" Fill="{DynamicResource AmbientGlowBrush}">
+            <Ellipse.Effect><BlurEffect Radius="95" /></Ellipse.Effect>
+          </Ellipse>
+          <Ellipse Width="340" Height="180" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-60,-60" Fill="{DynamicResource AmbientGlowBrush}" Opacity="0.7">
+            <Ellipse.Effect><BlurEffect Radius="85" /></Ellipse.Effect>
+          </Ellipse>
+        </Grid>
 
         <!-- Hero Kartı -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="20">
+        <Border Grid.Row="0" Background="{DynamicResource HeroBg}" BorderBrush="{DynamicResource HeroBorder}" BorderThickness="1" CornerRadius="16" Padding="24,20" ClipToBounds="True">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
@@ -521,35 +599,122 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Grid Width="84" Height="84" VerticalAlignment="Center" Margin="0,0,20,0">
-              <Ellipse StrokeThickness="2" Opacity="0.35">
+            <Grid Width="116" Height="118" VerticalAlignment="Center" Margin="0,0,22,0">
+              <!-- Arka Ortam Pariltisi -->
+              <Ellipse Width="104" Height="104" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.28">
+                <Ellipse.Effect>
+                  <BlurEffect Radius="22" />
+                </Ellipse.Effect>
                 <Ellipse.Style>
                   <Style TargetType="Ellipse">
+                    <Setter Property="Fill" Value="{StaticResource AccentCrimson}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
+                        <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
+                        <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Ellipse.Style>
+              </Ellipse>
+
+              <!-- 3D Neon Kaide Halkalari -->
+              <Ellipse Width="92" Height="22" VerticalAlignment="Bottom" Margin="0,0,0,4" StrokeThickness="1.5" Opacity="0.55">
+                <Ellipse.Effect>
+                  <DropShadowEffect Color="#10E89A" BlurRadius="12" ShadowDepth="0" Opacity="0.65" />
+                </Ellipse.Effect>
+                <Ellipse.Style>
+                  <Style TargetType="Ellipse">
+                    <Setter Property="Stroke" Value="{StaticResource AccentCrimson}" />
                     <Setter Property="Fill" Value="{StaticResource AccentCrimsonSoft}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
+                        <Setter Property="Stroke" Value="{DynamicResource AccentEmerald}" />
+                        <Setter Property="Fill" Value="{DynamicResource AccentEmeraldSoft}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
+                        <Setter Property="Stroke" Value="{StaticResource AccentAmber}" />
+                        <Setter Property="Fill" Value="{StaticResource AccentAmberSoft}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Ellipse.Style>
+              </Ellipse>
+              <Ellipse Width="64" Height="14" VerticalAlignment="Bottom" Margin="0,0,0,8" StrokeThickness="1" Opacity="0.8">
+                <Ellipse.Style>
+                  <Style TargetType="Ellipse">
                     <Setter Property="Stroke" Value="{StaticResource AccentCrimson}" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
-                        <Setter Property="Fill" Value="{StaticResource AccentEmeraldSoft}" />
-                        <Setter Property="Stroke" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Stroke" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
-                        <Setter Property="Fill" Value="{StaticResource AccentAmberSoft}" />
                         <Setter Property="Stroke" Value="{StaticResource AccentAmber}" />
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
                 </Ellipse.Style>
               </Ellipse>
-              <Path Data="M12,2 L21,5.5 L20,13.5 C19.5,17.8 16.2,20.8 12,22 C7.8,20.8 4.5,17.8 4,13.5 L3,5.5 Z" Width="38" Height="42" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+              <!-- 3D Cam Kalkan Govdesi ve Metalik Kenarlik -->
+              <Path Data="M12,1.5 L21.5,5.2 L20.4,13.6 C19.8,18.2 16.4,21.4 12,22.8 C7.6,21.4 4.2,18.2 3.6,13.6 L2.5,5.2 Z"
+                    Width="70" Height="78" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+                    StrokeThickness="2.2">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#1F3542" Offset="0" />
+                    <GradientStop Color="#0D1C24" Offset="0.52" />
+                    <GradientStop Color="#060E13" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+                <Path.Effect>
+                  <DropShadowEffect Color="#10E89A" BlurRadius="16" ShadowDepth="0" Opacity="0.4" />
+                </Path.Effect>
                 <Path.Style>
                   <Style TargetType="Path">
-                    <Setter Property="Fill" Value="{StaticResource AccentCrimson}" />
+                    <Setter Property="Stroke" Value="{StaticResource AccentCrimson}" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
-                        <Setter Property="Fill" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Stroke" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                       <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
-                        <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                        <Setter Property="Stroke" Value="{StaticResource AccentAmber}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Path.Style>
+              </Path>
+
+              <!-- Sol Yari 3D Isik Yansimasi -->
+              <Path Data="M12,2.4 L3.4,5.8 L4.4,13.4 C4.9,17.4 7.9,20.3 12,21.7 Z"
+                    Width="70" Height="78" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+                    Opacity="0.14" IsHitTestVisible="False">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#FFFFFF" Offset="0" />
+                    <GradientStop Color="#00FFFFFF" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+              </Path>
+
+              <!-- Merkez Parlak Onay Isareti -->
+              <Path Data="M7.5,12.2 L10.7,15.4 L16.8,9.0"
+                    Width="36" Height="36" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,28,0,0"
+                    StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                <Path.Effect>
+                  <DropShadowEffect Color="#10E89A" BlurRadius="10" ShadowDepth="0" Opacity="0.85" />
+                </Path.Effect>
+                <Path.Style>
+                  <Style TargetType="Path">
+                    <Setter Property="Stroke" Value="{StaticResource AccentCrimson}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Protected">
+                        <Setter Property="Stroke" Value="{DynamicResource AccentEmerald}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Main.StatusLevel}" Value="Paused">
+                        <Setter Property="Stroke" Value="{StaticResource AccentAmber}" />
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
@@ -558,7 +723,7 @@
             </Grid>
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Main.HeroTitle}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Main.HeroTitle}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Main.HeroSubtitle}" FontSize="13" Foreground="{DynamicResource TextSecondary}" Margin="0,4,0,0" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Main.ServiceText}" FontSize="11.5" Foreground="{DynamicResource TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap" />
 
@@ -571,8 +736,8 @@
                           <Border BorderThickness="1" CornerRadius="12" Padding="10,3" Margin="0,0,6,4" ToolTip="{Binding ToolTip}" ToolTipService.InitialShowDelay="200">
                               <Border.Style>
                                   <Style TargetType="Border">
-                                      <Setter Property="Background" Value="{StaticResource AccentEmeraldSoft}" />
-                                      <Setter Property="BorderBrush" Value="{StaticResource AccentEmerald}" />
+                                      <Setter Property="Background" Value="{DynamicResource AccentEmeraldSoft}" />
+                                      <Setter Property="BorderBrush" Value="{DynamicResource AccentEmerald}" />
                                       <Style.Triggers>
                                           <DataTrigger Binding="{Binding IsPending}" Value="True">
                                               <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
@@ -585,7 +750,7 @@
                                   <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
                                       <Ellipse.Style>
                                           <Style TargetType="Ellipse">
-                                              <Setter Property="Fill" Value="{StaticResource AccentEmerald}" />
+                                              <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
                                               <Style.Triggers>
                                                   <DataTrigger Binding="{Binding IsPending}" Value="True">
                                                       <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
@@ -597,7 +762,7 @@
                                   <TextBlock Text="{Binding Text}" FontSize="11" FontWeight="SemiBold">
                                       <TextBlock.Style>
                                           <Style TargetType="TextBlock">
-                                              <Setter Property="Foreground" Value="{StaticResource AccentEmerald}" />
+                                              <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
                                               <Style.Triggers>
                                                   <DataTrigger Binding="{Binding IsPending}" Value="True">
                                                       <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
@@ -613,54 +778,149 @@
               </ItemsControl>
             </StackPanel>
 
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0,0,0" MinWidth="178">
-              <Button Content="Hızlı Tarama Başlat" Style="{StaticResource PrimaryButton}" Click="OnQuickScan" Margin="0,0,0,8" />
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0" MinWidth="216">
+              <Button Style="{StaticResource PrimaryButton}" Click="OnQuickScan" Height="46" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M6,4 L19,12 L6,20 Z" Width="13" Height="14" Stretch="Uniform" Fill="#FFFFFF" Margin="0,0,9,0" VerticalAlignment="Center" />
+                  <TextBlock Text="Hızlı Tarama Başlat" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
               <Grid>
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="8" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Content="15 dk duraklat" Command="{Binding Main.PauseCommand}" Style="{StaticResource SecondaryButton}" Padding="8,7" />
-                <Button Grid.Column="2" Content="Sürdür" Command="{Binding Main.ResumeCommand}" Style="{StaticResource SecondaryButton}" Padding="8,7" />
+                <Button Grid.Column="0" Command="{Binding Main.PauseCommand}" Style="{StaticResource SecondaryButton}" Padding="8,8">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="M4,6 L20,6 L20,20 L4,20 Z M8,3 L8,7 M16,3 L16,7 M4,11 L20,11" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource TextSecondary}" StrokeThickness="1.7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="15 dk duraklat" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+                <Button Grid.Column="2" Command="{Binding Main.ResumeCommand}" Style="{StaticResource SecondaryButton}" Padding="8,8">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="M4,8 L4,5 L8,5 M20,8 L20,5 L16,5 M4,16 L4,19 L8,19 M20,16 L20,19 L16,19 M10,9 L15,12 L10,15 Z" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource TextSecondary}" StrokeThickness="1.7" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Sürdür" FontSize="12" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
               </Grid>
-              <Button Content="İmzaları Güncelle" Command="{Binding Main.UpdateCommand}" Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" />
+              <Button Command="{Binding Main.UpdateCommand}" Style="{StaticResource SecondaryButton}" Padding="10,9" Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M5,18 L5,14 M10,18 L10,10 M15,18 L15,6 M20,18 L20,12" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource TextSecondary}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <TextBlock Text="İmzaları Güncelle" FontSize="12.5" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
             </StackPanel>
           </Grid>
         </Border>
 
         <!-- 4 Canlı KPI Kartı -->
         <UniformGrid Grid.Row="1" Columns="4" Margin="0,12,0,0">
-          <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
-            <StackPanel>
-              <TextBlock Text="TARANAN DOSYA" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Main.FilesScannedText}" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,5,0,2" />
-              <TextBlock Text="Gerçek zamanlı + planlı" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
-            <StackPanel>
-              <TextBlock Text="TESPİT EDİLEN TEHDİT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Main.ThreatsFoundText}" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentAmber}" Margin="0,5,0,2" />
-              <TextBlock Text="Olay günlüğünde kayıtlı" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
-            <StackPanel>
-              <TextBlock Text="KARANTİNA KASASI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Main.QuarantinedText}" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
-              <TextBlock Text="AES-256-CTR şifreli" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource CardBorder}" Padding="15">
-            <StackPanel>
-              <TextBlock Text="İZLENEN ALAN / GÜNCELLEME" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Main.WatchedPathsText}" FontSize="19" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,5,0,2" />
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Sonraki güncelleme: " FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
-                <TextBlock Text="{Binding Main.NextUpdateText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+          <!-- 1. Taranan Dosya -->
+          <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,10,0" ClipToBounds="True">
+            <Grid>
+              <Path Data="M 0,46 C 35,44 65,42 100,40 C 135,38 155,14 185,12 C 205,10 225,22 240,26 L 240,56 L 0,56 Z"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Opacity="0.16" IsHitTestVisible="False">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#10E89A" Offset="0" />
+                    <GradientStop Color="#0010E89A" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+              </Path>
+              <Path Data="M 0,46 C 35,44 65,42 100,40 C 135,38 155,14 185,12 C 205,10 225,22 240,26"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.6" Opacity="0.75" IsHitTestVisible="False" />
+              <StackPanel Margin="15,13,15,28">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M12,2 L21,5.5 L20,13.5 C19.5,17.8 16.2,20.8 12,22 C7.8,20.8 4.5,17.8 4,13.5 L3,5.5 Z"
+                        Width="14" Height="15" Stretch="Uniform" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.8" Fill="{DynamicResource AccentEmeraldSoft}" Margin="0,0,7,0" />
+                  <TextBlock Text="Taranan Dosya" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding Main.FilesScannedText}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}" Margin="0,8,0,2" />
+                <TextBlock Text="Gerçek zamanlı + planlı" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
               </StackPanel>
-            </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 2. Tespit Edilen Tehdit -->
+          <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,10,0" ClipToBounds="True">
+            <Grid>
+              <Path Data="M 0,46 C 40,45 75,44 110,36 C 145,28 168,12 198,16 C 218,19 230,28 240,32 L 240,56 L 0,56 Z"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Opacity="0.16" IsHitTestVisible="False">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#F59E0B" Offset="0" />
+                    <GradientStop Color="#00F59E0B" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+              </Path>
+              <Path Data="M 0,46 C 40,45 75,44 110,36 C 145,28 168,12 198,16 C 218,19 230,28 240,32"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Stroke="{StaticResource AccentAmber}" StrokeThickness="1.6" Opacity="0.75" IsHitTestVisible="False" />
+              <StackPanel Margin="15,13,15,28">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M12,3 L22,20 L2,20 Z M12,9 L12,14 M12,17 L12,17.5"
+                        Width="15" Height="14" Stretch="Uniform" Stroke="{StaticResource AccentAmber}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,7,0" />
+                  <TextBlock Text="Tespit Edilen Tehdit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding Main.ThreatsFoundText}" FontSize="25" FontWeight="Bold" Foreground="{StaticResource AccentAmber}" Margin="0,8,0,2" />
+                <TextBlock Text="Olay günlüğünde kayıtlı" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 3. Karantina Kasası -->
+          <Border Style="{StaticResource CardBorder}" Padding="0" Margin="0,0,10,0" ClipToBounds="True">
+            <Grid>
+              <Path Data="M 0,46 C 45,45 85,43 125,38 C 160,34 185,14 212,16 C 226,17 234,24 240,28 L 240,56 L 0,56 Z"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Opacity="0.16" IsHitTestVisible="False">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#10E89A" Offset="0" />
+                    <GradientStop Color="#0010E89A" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+              </Path>
+              <Path Data="M 0,46 C 45,45 85,43 125,38 C 160,34 185,14 212,16 C 226,17 234,24 240,28"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.6" Opacity="0.75" IsHitTestVisible="False" />
+              <StackPanel Margin="15,13,15,28">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M5,11 L19,11 L19,21 L5,21 Z M8,11 L8,7 C8,4.8 9.8,3 12,3 C14.2,3 16,4.8 16,7 L16,11"
+                        Width="14" Height="15" Stretch="Uniform" Stroke="{DynamicResource AccentEmerald}" StrokeThickness="1.8" Margin="0,0,7,0" />
+                  <TextBlock Text="Karantina Kasası" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding Main.QuarantinedText}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,8,0,2" />
+                <TextBlock Text="AES-256-CTR şifreli" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 4. İzlenen Alan / Güncelleme -->
+          <Border Style="{StaticResource CardBorder}" Padding="0" ClipToBounds="True">
+            <Grid>
+              <Path Data="M 0,46 C 38,44 72,38 110,36 C 148,34 175,18 205,16 C 222,15 232,20 240,24 L 240,56 L 0,56 Z"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Opacity="0.16" IsHitTestVisible="False">
+                <Path.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#3B82F6" Offset="0" />
+                    <GradientStop Color="#003B82F6" Offset="1" />
+                  </LinearGradientBrush>
+                </Path.Fill>
+              </Path>
+              <Path Data="M 0,46 C 38,44 72,38 110,36 C 148,34 175,18 205,16 C 222,15 232,20 240,24"
+                    Stretch="Fill" Height="22" VerticalAlignment="Bottom" Stroke="{StaticResource AccentBlue}" StrokeThickness="1.6" Opacity="0.75" IsHitTestVisible="False" />
+              <StackPanel Margin="15,13,15,28">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Data="M3,5 L21,5 L21,16 L3,16 Z M8,20 L16,20 M12,16 L12,20"
+                        Width="15" Height="14" Stretch="Uniform" Stroke="{StaticResource AccentBlue}" StrokeThickness="1.8" Margin="0,0,7,0" />
+                  <TextBlock Text="İzlenen Alan / Güncelleme" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Text="{Binding Main.WatchedPathsText}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource AccentBlue}" Margin="0,8,0,2" />
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Sonraki güncelleme: " FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+                  <TextBlock Text="{Binding Main.NextUpdateText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
           </Border>
         </UniformGrid>
 
@@ -669,54 +929,190 @@
           <UniformGrid Columns="4">
             <Border Style="{StaticResource ShieldPillBorder}" Margin="0,0,10,0">
               <DockPanel>
-                <TextBlock Text="Dosya Kalkanı" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                      <Setter Property="Text" Value="KAPALI" /><Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
-                      <Style.Triggers><DataTrigger Binding="{Binding Settings.RealtimeEnabled}" Value="True"><Setter Property="Text" Value="ETKİN" /><Setter Property="Foreground" Value="{StaticResource AccentEmerald}" /></DataTrigger></Style.Triggers>
+                <TextBlock Text="Dosya Kalkanı" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" CornerRadius="11" Padding="9,3" BorderThickness="1" VerticalAlignment="Center">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
+                      <Setter Property="BorderBrush" Value="#55F59E0B" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Settings.RealtimeEnabled}" Value="True">
+                          <Setter Property="Background" Value="#1E10E89A" />
+                          <Setter Property="BorderBrush" Value="#4D10E89A" />
+                        </DataTrigger>
+                      </Style.Triggers>
                     </Style>
-                  </TextBlock.Style>
-                </TextBlock>
+                  </Border.Style>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.RealtimeEnabled}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock FontSize="11" FontWeight="Bold" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="KAPALI" />
+                          <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.RealtimeEnabled}" Value="True">
+                              <Setter Property="Text" Value="ETKİN" />
+                              <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
               </DockPanel>
             </Border>
             <Border Style="{StaticResource ShieldPillBorder}" Margin="0,0,10,0">
               <DockPanel>
-                <TextBlock Text="Fidye Koruması" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                      <Setter Property="Text" Value="KAPALI" /><Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
-                      <Style.Triggers><DataTrigger Binding="{Binding Settings.RansomwareEnabled}" Value="True"><Setter Property="Text" Value="ETKİN" /><Setter Property="Foreground" Value="{StaticResource AccentEmerald}" /></DataTrigger></Style.Triggers>
+                <TextBlock Text="Fidye Koruması" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" CornerRadius="11" Padding="9,3" BorderThickness="1" VerticalAlignment="Center">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
+                      <Setter Property="BorderBrush" Value="#55F59E0B" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Settings.RansomwareEnabled}" Value="True">
+                          <Setter Property="Background" Value="#1E10E89A" />
+                          <Setter Property="BorderBrush" Value="#4D10E89A" />
+                        </DataTrigger>
+                      </Style.Triggers>
                     </Style>
-                  </TextBlock.Style>
-                </TextBlock>
+                  </Border.Style>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.RansomwareEnabled}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock FontSize="11" FontWeight="Bold" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="KAPALI" />
+                          <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.RansomwareEnabled}" Value="True">
+                              <Setter Property="Text" Value="ETKİN" />
+                              <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
               </DockPanel>
             </Border>
             <Border Style="{StaticResource ShieldPillBorder}" Margin="0,0,10,0">
               <DockPanel>
-                <TextBlock Text="Web Listeleri" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                      <Setter Property="Text" Value="KAPALI" /><Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
-                      <Style.Triggers><DataTrigger Binding="{Binding Settings.WebListsEnabled}" Value="True"><Setter Property="Text" Value="ETKİN" /><Setter Property="Foreground" Value="{StaticResource AccentEmerald}" /></DataTrigger></Style.Triggers>
+                <TextBlock Text="Web Listeleri" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" CornerRadius="11" Padding="9,3" BorderThickness="1" VerticalAlignment="Center">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
+                      <Setter Property="BorderBrush" Value="#55F59E0B" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Settings.WebListsEnabled}" Value="True">
+                          <Setter Property="Background" Value="#1E10E89A" />
+                          <Setter Property="BorderBrush" Value="#4D10E89A" />
+                        </DataTrigger>
+                      </Style.Triggers>
                     </Style>
-                  </TextBlock.Style>
-                </TextBlock>
+                  </Border.Style>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.WebListsEnabled}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock FontSize="11" FontWeight="Bold" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="KAPALI" />
+                          <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.WebListsEnabled}" Value="True">
+                              <Setter Property="Text" Value="ETKİN" />
+                              <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
               </DockPanel>
             </Border>
             <Border Style="{StaticResource ShieldPillBorder}">
               <DockPanel>
-                <TextBlock Text="USB Koruması" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
-                <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11.5" FontWeight="Bold" VerticalAlignment="Center">
-                  <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                      <Setter Property="Text" Value="KAPALI" /><Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
-                      <Style.Triggers><DataTrigger Binding="{Binding Settings.UsbScanOnInsert}" Value="True"><Setter Property="Text" Value="ETKİN" /><Setter Property="Foreground" Value="{StaticResource AccentEmerald}" /></DataTrigger></Style.Triggers>
+                <TextBlock Text="USB Koruması" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" HorizontalAlignment="Right" CornerRadius="11" Padding="9,3" BorderThickness="1" VerticalAlignment="Center">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
+                      <Setter Property="BorderBrush" Value="#55F59E0B" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Settings.UsbScanOnInsert}" Value="True">
+                          <Setter Property="Background" Value="#1E10E89A" />
+                          <Setter Property="BorderBrush" Value="#4D10E89A" />
+                        </DataTrigger>
+                      </Style.Triggers>
                     </Style>
-                  </TextBlock.Style>
-                </TextBlock>
+                  </Border.Style>
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                      <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                          <Setter Property="Fill" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.UsbScanOnInsert}" Value="True">
+                              <Setter Property="Fill" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock FontSize="11" FontWeight="Bold" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="KAPALI" />
+                          <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Settings.UsbScanOnInsert}" Value="True">
+                              <Setter Property="Text" Value="ETKİN" />
+                              <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
               </DockPanel>
             </Border>
           </UniformGrid>
@@ -739,14 +1135,23 @@
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <DockPanel Margin="18,14,18,10">
-              <TextBlock Text="Son Güvenlik Olayları" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-              <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" Text="{Binding Main.ProtectionText}" FontSize="12" Foreground="{DynamicResource TextSecondary}" />
+            <DockPanel Margin="18,14,18,12">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="M4,6 L6,6 M9,6 L20,6 M4,12 L6,12 M9,12 L20,12 M4,18 L6,18 M9,18 L20,18"
+                      Width="15" Height="14" Stretch="Uniform" Stroke="{DynamicResource TextSecondary}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,9,0" VerticalAlignment="Center" />
+                <TextBlock Text="Son Güvenlik Olayları" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+              </StackPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Main.ProtectionText}" FontSize="12" Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentEmerald}" Margin="8,0,0,0" VerticalAlignment="Center">
+                  <Ellipse.Effect><DropShadowEffect Color="#10E89A" BlurRadius="8" ShadowDepth="0" Opacity="0.8" /></Ellipse.Effect>
+                </Ellipse>
+              </StackPanel>
             </DockPanel>
             <DataGrid Grid.Row="1" ItemsSource="{Binding Main.Events}" Style="{StaticResource ModernDataGrid}">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="ZAMAN" Binding="{Binding Time}" Width="145" />
-                <DataGridTemplateColumn Header="TÜR" Width="115">
+                <DataGridTextColumn Header="ZAMAN" Binding="{Binding Time}" Width="136" />
+                <DataGridTemplateColumn Header="TÜR" Width="104">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <Border CornerRadius="10" Padding="8,2" HorizontalAlignment="Left">
@@ -757,7 +1162,7 @@
                               <DataTrigger Binding="{Binding Kind}" Value="Tehdit"><Setter Property="Background" Value="{StaticResource AccentCrimsonSoft}" /></DataTrigger>
                               <DataTrigger Binding="{Binding Kind}" Value="Fidye şüphesi"><Setter Property="Background" Value="{StaticResource AccentCrimsonSoft}" /></DataTrigger>
                               <DataTrigger Binding="{Binding Kind}" Value="Şüpheli"><Setter Property="Background" Value="{StaticResource AccentAmberSoft}" /></DataTrigger>
-                              <DataTrigger Binding="{Binding Kind}" Value="Güncelleme"><Setter Property="Background" Value="{StaticResource AccentEmeraldSoft}" /></DataTrigger>
+                              <DataTrigger Binding="{Binding Kind}" Value="Güncelleme"><Setter Property="Background" Value="{DynamicResource AccentEmeraldSoft}" /></DataTrigger>
                             </Style.Triggers>
                           </Style>
                         </Border.Style>
@@ -769,7 +1174,7 @@
                                 <DataTrigger Binding="{Binding Kind}" Value="Tehdit"><Setter Property="Foreground" Value="{StaticResource AccentCrimson}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="Fidye şüphesi"><Setter Property="Foreground" Value="{StaticResource AccentCrimson}" /></DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}" Value="Şüpheli"><Setter Property="Foreground" Value="{StaticResource AccentAmber}" /></DataTrigger>
-                                <DataTrigger Binding="{Binding Kind}" Value="Güncelleme"><Setter Property="Foreground" Value="{StaticResource AccentEmerald}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Kind}" Value="Güncelleme"><Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" /></DataTrigger>
                               </Style.Triggers>
                             </Style>
                           </TextBlock.Style>
@@ -779,8 +1184,8 @@
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="DOSYA / AÇIKLAMA" Binding="{Binding Subject}" Width="*" />
-                <DataGridTextColumn Header="TEHDİT" Binding="{Binding Threat}" Width="180" />
-                <DataGridTextColumn Header="EYLEM" Binding="{Binding Action}" Width="130" />
+                <DataGridTextColumn Header="TEHDİT" Binding="{Binding Threat}" Width="135" />
+                <DataGridTextColumn Header="EYLEM" Binding="{Binding Action}" Width="105" />
               </DataGrid.Columns>
             </DataGrid>
           </Grid>
@@ -833,7 +1238,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock Text="{Binding Scan.ProgressText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" TextTrimming="CharacterEllipsis" />
-              <ProgressBar Height="6" Margin="0,8,0,6" IsIndeterminate="{Binding Scan.IsRunning}" Background="{DynamicResource BgInput}" Foreground="{StaticResource AccentEmerald}" BorderThickness="0">
+              <ProgressBar Height="6" Margin="0,8,0,6" IsIndeterminate="{Binding Scan.IsRunning}" Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentEmerald}" BorderThickness="0">
                 <ProgressBar.Style>
                   <Style TargetType="ProgressBar">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -919,7 +1324,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15">
             <StackPanel>
               <TextBlock Text="İZİN LİSTESİ / GÜNCELLEME" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Web.AllowedCountText}" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
+              <TextBlock Text="{Binding Web.AllowedCountText}" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,5,0,2" />
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Son: " FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
                 <TextBlock Text="{Binding Web.LastUpdatedText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
@@ -939,8 +1344,8 @@
                     <Setter Property="BorderThickness" Value="1" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Web.ExtensionReady}" Value="True">
-                        <Setter Property="Background" Value="{StaticResource AccentEmeraldSoft}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Background" Value="{DynamicResource AccentEmeraldSoft}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
@@ -951,7 +1356,7 @@
                       <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding Web.ExtensionReady}" Value="True">
-                          <Setter Property="Foreground" Value="{StaticResource AccentEmerald}" />
+                          <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
                         </DataTrigger>
                       </Style.Triggers>
                     </Style>
@@ -983,7 +1388,7 @@
               <Button Content="Yenile" Command="{Binding Web.RefreshCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,6" />
             </WrapPanel>
 
-            <ProgressBar Height="5" Margin="0,6,0,4" IsIndeterminate="{Binding Web.IsBusy}" Background="{DynamicResource BgInput}" Foreground="{StaticResource AccentEmerald}" BorderThickness="0">
+            <ProgressBar Height="5" Margin="0,6,0,4" IsIndeterminate="{Binding Web.IsBusy}" Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentEmerald}" BorderThickness="0">
               <ProgressBar.Style>
                 <Style TargetType="ProgressBar">
                   <Setter Property="Visibility" Value="Collapsed" />
@@ -1036,8 +1441,8 @@
                     <Setter Property="BorderThickness" Value="1" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Web.CheckResultLevel}" Value="Safe">
-                        <Setter Property="Background" Value="{StaticResource AccentEmeraldSoft}" />
-                        <Setter Property="BorderBrush" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Background" Value="{DynamicResource AccentEmeraldSoft}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                       <DataTrigger Binding="{Binding Web.CheckResultLevel}" Value="Warning">
                         <Setter Property="Background" Value="{StaticResource AccentAmberSoft}" />
@@ -1057,7 +1462,7 @@
                         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                         <Style.Triggers>
                           <DataTrigger Binding="{Binding Web.CheckResultLevel}" Value="Safe">
-                            <Setter Property="Foreground" Value="{StaticResource AccentEmerald}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
                           </DataTrigger>
                           <DataTrigger Binding="{Binding Web.CheckResultLevel}" Value="Warning">
                             <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
@@ -1145,7 +1550,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15">
             <StackPanel>
               <TextBlock Text="DUVAR DURUMU" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="İKİ YÖNLÜ" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,6,0,2" />
+              <TextBlock Text="İKİ YÖNLÜ" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,6,0,2" />
               <TextBlock Text="Gelen + Giden anlık kontrol" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1182,8 +1587,8 @@
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <DockPanel Margin="16,12,16,8">
-              <TextBlock Text="Canlı Ağ Bağlantıları (Tüm Süreçler)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
-              <TextBlock DockPanel.Dock="Right" Text="Bir satır seçip tek tıkla iki yönlü erişimini kesebilirsiniz" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
+              <TextBlock Text="Canlı Ağ Bağlantıları (Tüm Süreçler)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+              <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="14,0,0,0" Text="Bir satır seçip tek tıkla iki yönlü erişimini kesebilirsiniz" FontSize="11.5" Foreground="{DynamicResource TextMuted}" />
             </DockPanel>
             <DataGrid Grid.Row="1" ItemsSource="{Binding Firewall.Connections}" SelectedItem="{Binding Firewall.SelectedConnection, Mode=TwoWay}" SelectionMode="Single" Style="{StaticResource ModernDataGrid}">
               <DataGrid.Columns>
@@ -1232,7 +1637,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="CANARY TUZAKLARI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Ransomware.CanaryCountText}" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
+              <TextBlock Text="{Binding Ransomware.CanaryCountText}" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,5,0,2" />
               <TextBlock Text="Gizli tuzak dosyaları" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1253,7 +1658,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15">
             <StackPanel>
               <TextBlock Text="AKTİF KALKAN DURUMU" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Ransomware.ShieldStatusText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,6,0,2" />
+              <TextBlock Text="{Binding Ransomware.ShieldStatusText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,6,0,2" />
               <TextBlock Text="Tuzak + süreç kilidi + geri sarma" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1289,7 +1694,7 @@
               <Button Content="Tuzakları Temizle" Command="{Binding Ransomware.RemoveCanariesCommand}" Style="{StaticResource DangerButton}" Margin="0,0,0,6" />
             </WrapPanel>
 
-            <ProgressBar Height="5" Margin="0,6,0,4" IsIndeterminate="{Binding Ransomware.IsBusy}" Background="{DynamicResource BgInput}" Foreground="{StaticResource AccentEmerald}" BorderThickness="0">
+            <ProgressBar Height="5" Margin="0,6,0,4" IsIndeterminate="{Binding Ransomware.IsBusy}" Background="{DynamicResource BgInput}" Foreground="{DynamicResource AccentEmerald}" BorderThickness="0">
               <ProgressBar.Style>
                 <Style TargetType="ProgressBar">
                   <Setter Property="Visibility" Value="Collapsed" />
@@ -1374,7 +1779,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="KASA DURUMU" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Passwords.VaultStatusText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,6,0,2" />
+              <TextBlock Text="{Binding Passwords.VaultStatusText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,6,0,2" />
               <TextBlock Text="PBKDF2 600K + AES-256-GCM" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1443,7 +1848,7 @@
                     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding Passwords.BreachResultLevel}" Value="Safe">
-                        <Setter Property="Foreground" Value="{StaticResource AccentEmerald}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AccentEmerald}" />
                       </DataTrigger>
                       <DataTrigger Binding="{Binding Passwords.BreachResultLevel}" Value="Warning">
                         <Setter Property="Foreground" Value="{StaticResource AccentAmber}" />
@@ -1543,7 +1948,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="WEB KAMERASI" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Privacy.CameraStatusText}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
+              <TextBlock Text="{Binding Privacy.CameraStatusText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,5,0,2" />
               <TextBlock Text="Donanım erişim izni" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1564,7 +1969,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15">
             <StackPanel>
               <TextBlock Text="KAYITLI ERİŞİM" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Privacy.RecentCountText}" FontSize="23" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
+              <TextBlock Text="{Binding Privacy.RecentCountText}" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,5,0,2" />
               <TextBlock Text="Son uygulama oturumları" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1626,7 +2031,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="PIN KİLİDİ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Parental.LockStatusText}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,5,0,2" />
+              <TextBlock Text="{Binding Parental.LockStatusText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,5,0,2" />
               <TextBlock Text="PBKDF2-SHA256 korumalı" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1771,7 +2176,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,10,0">
             <StackPanel>
               <TextBlock Text="CLOUDFLARE WARP" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="{Binding Vpn.WarpStatusText}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,6,0,2" />
+              <TextBlock Text="{Binding Vpn.WarpStatusText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,6,0,2" />
               <TextBlock Text="{Binding Vpn.WarpCliText}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -1792,7 +2197,7 @@
           <Border Style="{StaticResource CardBorder}" Padding="15">
             <StackPanel>
               <TextBlock Text="MALİYET MODELİ" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
-              <TextBlock Text="ÜCRETSİZ / KENDİ" FontSize="19" FontWeight="Bold" Foreground="{StaticResource AccentEmerald}" Margin="0,7,0,2" />
+              <TextBlock Text="ÜCRETSİZ / KENDİ" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource AccentEmerald}" Margin="0,7,0,2" />
               <TextBlock Text="WARP 1.1.1.1 veya özel VPS" FontSize="11.5" Foreground="{DynamicResource TextSecondary}" />
             </StackPanel>
           </Border>
@@ -2006,7 +2411,7 @@
                 <Border Background="{DynamicResource BgCardAlt}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,12,0,0">
                   <StackPanel>
                     <DockPanel Margin="0,0,0,6">
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Settings.AbuseChKeyStatusText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentEmerald}" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Settings.AbuseChKeyStatusText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentEmerald}" />
                       <TextBlock Text="MalwareBazaar SHA-256 Hash Beslemesi (abuse.ch)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
                     </DockPanel>
                     <TextBlock Text="Hash motorunu on binlerce güncel zararlı imzayla beslemek için https://auth.abuse.ch adresinden ücretsiz Auth-Key alıp aşağıya kaydedebilirsiniz (DPAPI ile şifrelenir)." FontSize="11.5" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,8" />
