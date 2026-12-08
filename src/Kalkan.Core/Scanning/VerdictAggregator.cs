@@ -18,49 +18,104 @@ namespace Kalkan.Core.Scanning;
 /// </remarks>
 public static class VerdictAggregator
 {
-    /// <summary>Bulguları birleştirir.</summary>
+    /// <summary>Bulguları birleştirir (yalnızca nihai karar).</summary>
     public static Verdict Aggregate(IReadOnlyList<EngineFinding> findings, int suspiciousThreshold)
+        => Evaluate(findings, suspiciousThreshold).Verdict;
+
+    /// <summary>
+    /// Bulguları tehdit kararı (<see cref="Verdict"/>) ve tarama kapsamı (<see cref="ScanCoverage"/>) olarak değerlendirir.
+    /// </summary>
+    /// <remarks>
+    /// Yalnızca ucuz (Hash) motorun eşleşme bulmaması, içerik motorlarının (<c>Cost &gt; Cheap</c>) tamamı hata
+    /// verdiğinde dosyayı "Temiz" ilan etmek için yeterli değildir; bu durumda <see cref="Verdict.Error"/> ve
+    /// <see cref="ScanCoverage.Failed"/> döndürülür.
+    /// </remarks>
+    public static (Verdict Verdict, ScanCoverage Coverage) Evaluate(IReadOnlyList<EngineFinding> findings, int suspiciousThreshold)
     {
         ArgumentNullException.ThrowIfNull(findings);
 
         if (findings.Count == 0)
         {
-            return Verdict.Clean;
+            return (Verdict.Clean, ScanCoverage.Complete);
         }
 
         int score = 0;
         bool anyCompleted = false;
+        bool anyContentCompleted = false;
         bool anyFailed = false;
+        bool anyNotScanned = false;
+        bool detected = false;
 
         foreach (EngineFinding finding in findings)
         {
+            bool isContentEngine = finding.Cost > EngineCost.Cheap;
             switch (finding.Result.Kind)
             {
                 case EngineResultKind.Detected:
-                    return Verdict.Malicious;
+                    detected = true;
+                    anyCompleted = true;
+                    if (isContentEngine)
+                    {
+                        anyContentCompleted = true;
+                    }
+
+                    break;
                 case EngineResultKind.Suspicious:
                     score += finding.Result.Score;
                     anyCompleted = true;
+                    if (isContentEngine)
+                    {
+                        anyContentCompleted = true;
+                    }
+
                     break;
                 case EngineResultKind.Clean:
                     anyCompleted = true;
+                    if (isContentEngine)
+                    {
+                        anyContentCompleted = true;
+                    }
+
                     break;
                 case EngineResultKind.Failed:
                     anyFailed = true;
                     break;
                 case EngineResultKind.NotScanned:
-                    // Kapsam dışı: ne başarı ne hata sayılır.
+                    anyNotScanned = true;
                     break;
             }
         }
 
-        if (score >= suspiciousThreshold)
+        if (detected)
         {
-            return Verdict.Suspicious;
+            ScanCoverage cov = anyFailed || anyNotScanned ? ScanCoverage.Partial : ScanCoverage.Complete;
+            return (Verdict.Malicious, cov);
         }
 
-        // Hiçbir motor işini bitiremediyse ve en az biri hata verdiyse dosyanın durumu bilinmiyor.
-        return !anyCompleted && anyFailed ? Verdict.Error : Verdict.Clean;
+        if (score >= suspiciousThreshold)
+        {
+            ScanCoverage cov = anyFailed || anyNotScanned ? ScanCoverage.Partial : ScanCoverage.Complete;
+            return (Verdict.Suspicious, cov);
+        }
+
+        if (anyFailed)
+        {
+            // Hiçbir içerik motoru tamamlanmadıysa (ör. yalnızca Hash temiz döndü, tüm içerik motorları hata verdi)
+            // dosya temiz ilan edilemez.
+            if (!anyCompleted || !anyContentCompleted)
+            {
+                return (Verdict.Error, ScanCoverage.Failed);
+            }
+
+            return (Verdict.Clean, ScanCoverage.Partial);
+        }
+
+        if (anyNotScanned)
+        {
+            return (Verdict.Clean, ScanCoverage.Partial);
+        }
+
+        return (Verdict.Clean, ScanCoverage.Complete);
     }
 
     /// <summary>

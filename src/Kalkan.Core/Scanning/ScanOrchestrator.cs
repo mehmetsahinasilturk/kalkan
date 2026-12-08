@@ -237,7 +237,7 @@ public sealed partial class ScanOrchestrator
         {
             cancellationToken.ThrowIfCancellationRequested();
             EngineResult result = await RunEngineAsync(engine, target, options.PerEngineTimeout, cancellationToken);
-            findings.Add(new EngineFinding(engine.Name, result));
+            findings.Add(new EngineFinding(engine.Name, result, engine.Cost));
 
             if (result.Kind == EngineResultKind.Detected && options.StopOnFirstDetection)
             {
@@ -245,7 +245,7 @@ public sealed partial class ScanOrchestrator
             }
         }
 
-        Verdict verdict = VerdictAggregator.Aggregate(findings, options.SuspiciousScoreThreshold);
+        (Verdict verdict, ScanCoverage coverage) = VerdictAggregator.Evaluate(findings, options.SuspiciousScoreThreshold);
         FileTrust? trust = null;
         string? note = null;
         if (verdict is Verdict.Malicious or Verdict.Suspicious && _trustProvider is not null && target.FilePath is not null)
@@ -257,8 +257,16 @@ public sealed partial class ScanOrchestrator
                 LogTrustAdjusted(_logger, target.DisplayPath, verdict, note);
             }
         }
+        else if (verdict == Verdict.Error)
+        {
+            note = "İçerik tarama motorları tamamlanamadığı için dosya temiz ilan edilmedi.";
+        }
+        else if (coverage == ScanCoverage.Partial)
+        {
+            note = "Kısmi tarama: en az bir motor hata verdi veya kapsam dışı kaldı.";
+        }
 
-        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings, note, trust);
+        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings, note, trust, coverage);
 
         if (verdict is Verdict.Malicious or Verdict.Suspicious)
         {
@@ -304,7 +312,7 @@ public sealed partial class ScanOrchestrator
         {
             // Beklenmeyen bir hata tek dosyayla sınırlı kalır; tarama devam eder.
             LogUnexpectedFileError(_logger, path, ex);
-            return new FileScanResult(path, -1, null, Verdict.Error, [], $"Beklenmeyen hata: {ex.Message}");
+            return new FileScanResult(path, -1, null, Verdict.Error, [], $"Beklenmeyen hata: {ex.Message}", Coverage: ScanCoverage.Failed);
         }
     }
 
@@ -366,7 +374,11 @@ public sealed partial class ScanOrchestrator
         var target = new ScanTarget(path, path, length, hash, () => OpenShared(path));
         FileScanResult scanned = await ScanTargetAsync(target, options, cancellationToken);
         bool allEnginesHealthy = _activeEngines.All(e => e is not IHealthAwareEngine h || h.GetHealthSnapshot().State == EngineHealthState.Healthy);
-        if (cache is not null && allEnginesHealthy && scanned.Verdict == Verdict.Clean && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed))
+        if (cache is not null
+            && allEnginesHealthy
+            && scanned.Verdict == Verdict.Clean
+            && scanned.Coverage == ScanCoverage.Complete
+            && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed && f.Result.Kind != EngineResultKind.NotScanned))
         {
             cache.RecordClean(path, length, writeTicks, hash);
         }

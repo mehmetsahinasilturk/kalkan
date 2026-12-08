@@ -108,8 +108,15 @@ internal sealed class ScanViewModel : ObservableObject
                 Threats.Add(new ThreatRow(threat));
             }
 
-            ProgressText = summary.WasCancelled ? "Tarama iptal edildi." : "Tarama bitti.";
-            ResultText = $"{summary.FilesScanned:N0} dosya tarandı, {summary.FilesSkipped:N0} atlandı, {summary.Threats.Count:N0} tehdit, süre {summary.Duration:mm\\:ss}.";
+            ProgressText = summary.WasCancelled
+                ? "Tarama iptal edildi."
+                : summary.HasIncompleteCoverage
+                    ? "Tarama eksik kapsamla tamamlandı."
+                    : "Tarama bitti.";
+            string coverageNote = summary.HasIncompleteCoverage
+                ? $" | UYARI: {summary.PartialScans:N0} kısmi, {summary.FailedScans:N0} başarısız, {summary.EngineErrors:N0} motor hatası."
+                : string.Empty;
+            ResultText = $"{summary.FilesScanned:N0} dosya tarandı, {summary.FilesSkipped:N0} atlandı, {summary.Threats.Count:N0} tehdit, süre {summary.Duration:mm\\:ss}.{coverageNote}";
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
         {

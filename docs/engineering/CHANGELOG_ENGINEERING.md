@@ -10,3 +10,7 @@
 - `tests\Kalkan.Tests\Security\DefenderNonInterferenceTests.cs` eklendi.
 - `docs\engineering\` yönetim klasörü oluşturuldu.
 - `Kalkan-P0-1-Defender-Exclusion.patch` repo dışına (`Desktop\Kalkan_Audit`) taşındı.
+## FAZ 2 (2026-12-08) — COMPLETE
+- `ScanCoverage` (`Complete`, `Partial`, `Failed`) ve `VerdictAggregator.Evaluate` eklendi.
+- `ScanOrchestrator` yalnızca tam ve sağlıklı taramaları önbelleğe alır; `ScanViewModel` eksik kapsam uyarılarını gösterir.
+- `tests\Kalkan.Tests\Core\ScanVerdictCoverageTests.cs` (10 senaryo) eklendi.
