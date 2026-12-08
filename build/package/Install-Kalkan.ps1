@@ -61,7 +61,6 @@ if (-not $NoService) {
     if (Get-Service -Name 'ClamD' -ErrorAction SilentlyContinue) {
         & sc.exe config ClamD start= auto | Out-Null
     }
-    try { Add-MpPreference -ExclusionPath 'C:\ProgramData\Kalkan\rules' -ErrorAction SilentlyContinue } catch {}
     Start-Service -Name $ServiceName
     Write-Host 'Servis başlatıldı.'
 }

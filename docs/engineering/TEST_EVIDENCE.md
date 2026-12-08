@@ -1,0 +1,14 @@
+# Kalkan Security — Test Kanıtları
+
+## FAZ 0 — Baseline (`2026-12-08 23:35:34 +03:00`, `main@1df6d14`)
+- **Ortam:** Windows 11 Home (`10.0.26300`), PowerShell `5.1.26100.10068`, .NET SDK `10.0.404`, Runtime `.NET 10.0.15`.
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 1,12 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 1,14 sn).
+- **Debug Allowlist Testleri:** `332/332` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase0-20261208-233534\debug-allowlist.trx`.
+- **Release Allowlist Testleri:** `332/332` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase0-20261208-233534\release-allowlist.trx`.
+- **NOT RUN - SAFETY REVIEW REQUIRED (16 test):** Disk EICAR (1), canlı `clamd` (2), canlı `wireguard.exe` servisi (1), canlı `HKCU` kayıt defteri (5), WPF statik `Application.Current` STA (7).
+## FAZ 1 — Defender Non-Interference (2026-12-08 23:39:21 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 6,51 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 7,68 sn).
+- **Debug Testleri (Allowlist + FAZ 1):** `334/334` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase1-20261208-233921\debug-phase1.trx`.
+- **Release Testleri (Allowlist + FAZ 1):** `334/334` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase1-20261208-233921\release-phase1.trx`.

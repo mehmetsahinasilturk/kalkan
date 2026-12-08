@@ -1,0 +1,12 @@
+# Kalkan Security — Mühendislik Değişiklik Günlüğü
+
+## FAZ 0 (2026-12-08) — COMPLETE
+- 9 proje, eksik 9 dosya ve `Kalkan-P0-1-Defender-Exclusion.patch` yeniden denetlendi.
+- Debug/Release build ve 332 testlik açık allowlist kanıtları (`phase0-20261208-233534`) alındı.
+- Kaynak kodda değişiklik yapılmadı.
+
+## FAZ 1 (2026-12-08) — COMPLETE
+- `Build-Setup.ps1`, `build\installer\KalkanSetup.iss`, `build\package\Install-Kalkan.ps1` içinden `Add-MpPreference` kaldırıldı.
+- `tests\Kalkan.Tests\Security\DefenderNonInterferenceTests.cs` eklendi.
+- `docs\engineering\` yönetim klasörü oluşturuldu.
+- `Kalkan-P0-1-Defender-Exclusion.patch` repo dışına (`Desktop\Kalkan_Audit`) taşındı.
