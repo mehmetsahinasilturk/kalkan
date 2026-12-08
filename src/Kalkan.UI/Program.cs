@@ -12,6 +12,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool waitForPrevious = args.Any(a => string.Equals(a, "--relaunch", StringComparison.OrdinalIgnoreCase));
+        if (waitForPrevious)
+        {
+            args = [.. args.Where(a => !string.Equals(a, "--relaunch", StringComparison.OrdinalIgnoreCase))];
+        }
         UiArguments parsed = UiArguments.Parse(args);
         if (parsed.Error is not null)
         {
@@ -41,6 +46,18 @@ internal static class Program
         bool singleInstance = parsed.Mode is UiMode.Open or UiMode.Tray;
         using var mutex = new Mutex(initiallyOwned: singleInstance, InstanceName, out bool createdNew);
         using var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        if (singleInstance && !createdNew && waitForPrevious)
+        {
+            try
+            {
+                createdNew = mutex.WaitOne(TimeSpan.FromSeconds(5));
+            }
+            catch (AbandonedMutexException)
+            {
+                createdNew = true;
+            }
+        }
+
         if (singleInstance && !createdNew)
         {
             if (parsed.Mode == UiMode.Open)

@@ -240,7 +240,7 @@ internal sealed class AppController : IDisposable
     {
         try
         {
-            Process.Start(new ProcessStartInfo(executablePath) { UseShellExecute = true, Verb = "runas" });
+            Process.Start(new ProcessStartInfo(executablePath) { UseShellExecute = true, Verb = "runas", Arguments = "--relaunch" });
             Exit();
         }
         catch (System.ComponentModel.Win32Exception)
