@@ -57,10 +57,11 @@ if (-not $NoService) {
         # Güncelleme: servis kaydı aynı kalır, yalnızca ikili dosya yolu güncellenir.
         & sc.exe config $ServiceName binPath= (Join-Path $InstallDir 'kalkan-service.exe') | Out-Null
     }
+    & sc.exe config $ServiceName depend= / | Out-Null
     if (Get-Service -Name 'ClamD' -ErrorAction SilentlyContinue) {
         & sc.exe config ClamD start= auto | Out-Null
-        & sc.exe config $ServiceName start= delayed-auto depend= ClamD | Out-Null
     }
+    try { Add-MpPreference -ExclusionPath 'C:\ProgramData\Kalkan\rules' -ErrorAction SilentlyContinue } catch {}
     Start-Service -Name $ServiceName
     Write-Host 'Servis başlatıldı.'
 }

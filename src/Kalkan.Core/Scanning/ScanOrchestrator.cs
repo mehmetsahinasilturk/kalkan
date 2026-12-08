@@ -365,7 +365,8 @@ public sealed partial class ScanOrchestrator
         // Gerçek zamanlı korumada (5. Aşama) değişiklik olayı dosyayı zaten yeniden kuyruğa alacaktır.
         var target = new ScanTarget(path, path, length, hash, () => OpenShared(path));
         FileScanResult scanned = await ScanTargetAsync(target, options, cancellationToken);
-        if (cache is not null && scanned.Verdict == Verdict.Clean && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed))
+        bool allEnginesHealthy = _activeEngines.All(e => e is not IHealthAwareEngine h || h.GetHealthSnapshot().State == EngineHealthState.Healthy);
+        if (cache is not null && allEnginesHealthy && scanned.Verdict == Verdict.Clean && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed))
         {
             cache.RecordClean(path, length, writeTicks, hash);
         }
