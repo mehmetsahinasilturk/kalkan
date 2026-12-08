@@ -14,6 +14,9 @@ internal static class IpcCommands
     public const string Update = "update";
     public const string GetSettings = "get-settings";
     public const string SetSettings = "set-settings";
+    public const string StartScanJob = "start-scan-job";
+    public const string GetScanJob = "get-scan-job";
+    public const string CancelScanJob = "cancel-scan-job";
 
     /// <summary>Yalnızca yönetici (yükseltilmiş) istemcilerin çalıştırabildiği komutlar.</summary>
     public static bool RequiresAdministrator(string command)
@@ -34,6 +37,9 @@ internal sealed record IpcRequest
 
     /// <summary><c>set-settings</c> için yeni ayarlar.</summary>
     public KalkanSettings? Settings { get; init; }
+
+    /// <summary><c>get-scan-job</c> ve <c>cancel-scan-job</c> için iş kimliği.</summary>
+    public string? JobId { get; init; }
 }
 
 /// <summary>Servisin tek satırlık JSON yanıtı.</summary>
@@ -53,6 +59,9 @@ internal sealed record IpcResponse
 
     /// <summary>Geçerli ayarlar.</summary>
     public KalkanSettings? Settings { get; init; }
+
+    /// <summary>Tarama işi anlık durumu ve sonuçları.</summary>
+    public ScanJobSnapshot? ScanJob { get; init; }
 
     /// <summary>Başarılı yanıt.</summary>
     public static IpcResponse Success() => new() { Ok = true };
@@ -94,6 +103,40 @@ internal sealed record ProtectionEvent(
     string? Threat = null,
     string? Action = null,
     string? Detail = null);
+
+/// <summary>Servis üzerinden yürütülen tarama işinin anlık durumu ve sonucu.</summary>
+internal sealed record ScanJobSnapshot
+{
+    public string JobId { get; init; } = string.Empty;
+    public string State { get; init; } = "Running";
+    public DateTimeOffset StartedAt { get; init; }
+    public long DurationMs { get; init; }
+    public long FilesScanned { get; init; }
+    public long FilesSkipped { get; init; }
+    public long BytesScanned { get; init; }
+    public long ThreatsFound { get; init; }
+    public long EngineErrors { get; init; }
+    public long PartialScans { get; init; }
+    public long FailedScans { get; init; }
+    public bool WasCancelled { get; init; }
+    public string? CurrentPath { get; init; }
+    public string? Error { get; init; }
+    public IReadOnlyList<ScanJobThreat> Threats { get; init; } = [];
+}
+
+/// <summary>Servis tarama işinde bulunan tek bir tehdit kaydı.</summary>
+internal sealed record ScanJobThreat(
+    string Path,
+    long Length,
+    string? Sha256,
+    string Verdict,
+    string? ThreatName,
+    string Severity,
+    string? Engine,
+    string? TrustLevel,
+    string? Publisher,
+    string? Note,
+    string Coverage);
 
 /// <summary>Satır tabanlı JSON dönüşümü.</summary>
 internal static class IpcJson

@@ -1,8 +1,11 @@
 using Kalkan.Core.Detection;
+using Kalkan.Core.Engines;
 using Kalkan.Core.Hashing;
 using Kalkan.Core.Scanning;
+using Kalkan.Core.Trust;
 using Kalkan.Engines.Trust;
 using Kalkan.Runtime;
+using Kalkan.Runtime.Ipc;
 using Kalkan.Storage;
 using Kalkan.Storage.Quarantine;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,6 +33,105 @@ internal sealed class InProcessScanRunner(AppPaths paths) : IScanRunner
             new AuthenticodeTrustProvider());
         await orchestrator.InitializeAsync(cancellationToken);
         return await orchestrator.ScanPathsAsync(scanPaths, new ScanOptions(), progress, cancellationToken);
+    }
+}
+
+/// <summary>
+/// Taramayı birincil olarak Kalkan servisi (güncel YARA Forge + MalwareBazaar + ClamAV) üzerinden yürütür;
+/// servis çalışmıyorsa süreç içi tarayıcıya düşer.
+/// </summary>
+internal sealed class ServiceScanRunner(IServiceGateway gateway, IScanRunner fallback, TimeSpan? pollInterval = null) : IScanRunner
+{
+    private readonly TimeSpan _pollInterval = pollInterval ?? TimeSpan.FromMilliseconds(250);
+
+    public async Task<ScanSummary> RunAsync(IReadOnlyList<string> paths, IProgress<ScanProgress> progress, CancellationToken cancellationToken)
+    {
+        IpcResponse start;
+        try
+        {
+            start = await gateway.SendAsync(new IpcRequest { Command = IpcCommands.StartScanJob, Paths = [.. paths.Select(Path.GetFullPath)] }, cancellationToken);
+        }
+        catch (ServiceUnavailableException)
+        {
+            return await fallback.RunAsync(paths, progress, cancellationToken);
+        }
+
+        if (!start.Ok || start.ScanJob is null)
+        {
+            throw new InvalidOperationException(start.Error ?? "Servis taraması başlatılamadı.");
+        }
+
+        string jobId = start.ScanJob.JobId;
+        ScanJobSnapshot latest = start.ScanJob;
+
+        while (latest.State == "Running")
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await gateway.SendAsync(new IpcRequest { Command = IpcCommands.CancelScanJob, JobId = jobId }, CancellationToken.None);
+                }
+                catch (ServiceUnavailableException)
+                {
+                }
+
+                break;
+            }
+
+            await Task.Delay(_pollInterval, cancellationToken);
+            IpcResponse poll = await gateway.SendAsync(new IpcRequest { Command = IpcCommands.GetScanJob, JobId = jobId }, CancellationToken.None);
+            if (!poll.Ok || poll.ScanJob is null)
+            {
+                throw new InvalidOperationException(poll.Error ?? "Tarama durumu alınamadı.");
+            }
+
+            latest = poll.ScanJob;
+            progress.Report(new ScanProgress(
+                latest.FilesScanned,
+                latest.FilesSkipped,
+                latest.ThreatsFound,
+                latest.BytesScanned,
+                latest.CurrentPath,
+                TimeSpan.FromMilliseconds(latest.DurationMs)));
+        }
+
+        if (latest.State == "Failed")
+        {
+            throw new InvalidOperationException(latest.Error ?? "Servis taraması başarısız oldu.");
+        }
+
+        return ToSummary(latest);
+    }
+
+    private static ScanSummary ToSummary(ScanJobSnapshot job)
+    {
+        FileScanResult[] threats = [.. job.Threats.Select(t =>
+        {
+            Verdict verdict = Enum.TryParse(t.Verdict, ignoreCase: true, out Verdict v) ? v : Verdict.Suspicious;
+            Severity severity = Enum.TryParse(t.Severity, ignoreCase: true, out Severity s) ? s : Severity.Medium;
+            ScanCoverage coverage = Enum.TryParse(t.Coverage, ignoreCase: true, out ScanCoverage c) ? c : ScanCoverage.Complete;
+            Sha256Hash? sha = Sha256Hash.TryParse(t.Sha256, out Sha256Hash parsedHash) ? parsedHash : null;
+            FileTrust? trust = Enum.TryParse(t.TrustLevel, ignoreCase: true, out TrustLevel tl) ? new FileTrust(tl, t.Publisher) : null;
+            EngineFinding[] findings = !string.IsNullOrWhiteSpace(t.Engine) && !string.IsNullOrWhiteSpace(t.ThreatName)
+                ? [new EngineFinding(t.Engine, EngineResult.Detected(t.ThreatName, severity))]
+                : [];
+            return new FileScanResult(t.Path, t.Length, sha, verdict, findings, t.Note, trust, coverage);
+        })];
+
+        return new ScanSummary(
+            job.StartedAt,
+            TimeSpan.FromMilliseconds(job.DurationMs),
+            job.FilesScanned,
+            job.FilesSkipped,
+            job.BytesScanned,
+            job.EngineErrors,
+            threats,
+            [],
+            job.EngineErrors + job.FailedScans,
+            job.WasCancelled,
+            job.PartialScans,
+            job.FailedScans);
     }
 }
 

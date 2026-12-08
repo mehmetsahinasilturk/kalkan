@@ -10,4 +10,5 @@
 | FAZ 1 — Defender Non-Interference | COMPLETE | PASS | PASS | PASS | P0-1 kapatıldı; Debug/Release 334/334 (`phase1-20261208-233921`) |
 | FAZ 2 — Scan Verdict & Coverage | COMPLETE | PASS | PASS | PASS | P1-1 kapatıldı; Debug/Release 344/344 (`phase2-20261208-234329`) |
 | FAZ 3 — Secure IPC & Service | COMPLETE | PASS | PASS | PASS | P1-4 kapatıldı; Debug/Release 353/353 (`phase3-20261208-234959`) |
-| FAZ 4–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 4 — Unified Scanning Architecture | COMPLETE | PASS | PASS | PASS | P0-2 kapatıldı; Debug/Release 357/357 (`phase4-20261208-235349`) |
+| FAZ 5–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |

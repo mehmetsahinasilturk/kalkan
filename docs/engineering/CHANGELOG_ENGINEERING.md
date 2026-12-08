@@ -18,3 +18,7 @@
 - `PipeServer` ilk boru örneği `FirstPipeInstance`, `SemaphoreSlim(MaxInstances)` eşzamanlı bağlantı koruması ve 5 sn zaman aşımı ile sertleştirildi.
 - `ServiceClient.ReadLineAsync` 4 KB `ArrayPool<byte>` tamponlu okumaya geçirildi.
 - `tests\Kalkan.Tests\Service\IpcSecurityTests.cs` (9 test) eklendi.
+## FAZ 4 (2026-12-08) — COMPLETE
+- `ScanJobManager`, `ProtectionCore.RunOnDemandScanAsync` ve IPC `StartScanJob`/`GetScanJob`/`CancelScanJob` komutları eklendi.
+- `ServiceScanRunner` ile UI taramaları servisin güncel motorlarına bağlandı (servis kapalıysa yerel yedek).
+- `tests\Kalkan.Tests\Service\UnifiedScanJobTests.cs` (4 test) eklendi.

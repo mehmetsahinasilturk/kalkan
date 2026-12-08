@@ -25,6 +25,9 @@ internal sealed partial class PipeServer : IDisposable
     private readonly ProtectionCore _core;
     private readonly string _pipeName;
     private readonly Func<NamedPipeServerStream, bool> _isAdministrator;
+    private readonly Func<NamedPipeServerStream, string> _getCallerId;
+    private readonly Func<NamedPipeServerStream, IReadOnlyList<string>, bool> _canCallerReadPaths;
+    private readonly ScanJobManager? _scanJobs;
     private readonly Func<IReadOnlyList<string>, bool> _startScan;
     private readonly Func<bool> _startUpdate;
     private readonly Func<KalkanSettings, Task> _applySettings;
@@ -40,7 +43,10 @@ internal sealed partial class PipeServer : IDisposable
         Func<KalkanSettings, Task> applySettings,
         ILogger logger,
         string pipeName = ServiceClient.DefaultPipeName,
-        Func<NamedPipeServerStream, bool>? isAdministrator = null)
+        Func<NamedPipeServerStream, bool>? isAdministrator = null,
+        ScanJobManager? scanJobs = null,
+        Func<NamedPipeServerStream, string>? getCallerId = null,
+        Func<NamedPipeServerStream, IReadOnlyList<string>, bool>? canCallerReadPaths = null)
     {
         _core = core;
         _startScan = startScan;
@@ -49,6 +55,9 @@ internal sealed partial class PipeServer : IDisposable
         _logger = logger;
         _pipeName = pipeName;
         _isAdministrator = isAdministrator ?? CallerIsAdministrator;
+        _scanJobs = scanJobs;
+        _getCallerId = getCallerId ?? GetCallerSid;
+        _canCallerReadPaths = canCallerReadPaths ?? CallerCanReadPaths;
     }
 
     /// <summary>Dinlemeye başlar. İlk boru örneği <see cref="PipeOptions.FirstPipeInstance"/> ile açılır.</summary>
@@ -238,6 +247,51 @@ internal sealed partial class PipeServer : IDisposable
                 await _applySettings(request.Settings);
                 return new IpcResponse { Ok = true, Settings = _core.Settings };
 
+            case IpcCommands.StartScanJob:
+                if (_scanJobs is null)
+                {
+                    return IpcResponse.Failure("Tarama işi servisi etkin değil.");
+                }
+
+                IReadOnlyList<string> jobPaths = request.Paths ?? [];
+                if (jobPaths.Count is 0 or > MaxScanPathsPerRequest || jobPaths.Any(p => string.IsNullOrWhiteSpace(p) || !Path.IsPathFullyQualified(p)))
+                {
+                    return IpcResponse.Failure($"1 ile {MaxScanPathsPerRequest} arasında tam (mutlak) yol verilmeli.");
+                }
+
+                if (caller is null || !_canCallerReadPaths(caller, jobPaths))
+                {
+                    LogDenied(_logger, request.Command);
+                    return IpcResponse.Failure("İstenen yollardan birine okuma yetkiniz yok.");
+                }
+
+                (ScanJobSnapshot? startedJob, string? startError) = _scanJobs.Start(jobPaths, _getCallerId(caller));
+                return startedJob is not null
+                    ? new IpcResponse { Ok = true, ScanJob = startedJob }
+                    : IpcResponse.Failure(startError ?? "Tarama başlatılamadı.");
+
+            case IpcCommands.GetScanJob:
+                if (_scanJobs is null || string.IsNullOrWhiteSpace(request.JobId) || caller is null)
+                {
+                    return IpcResponse.Failure("Geçersiz tarama işi sorgusu.");
+                }
+
+                (ScanJobSnapshot? queriedJob, string? queryError) = _scanJobs.Get(request.JobId, _getCallerId(caller), _isAdministrator(caller));
+                return queriedJob is not null
+                    ? new IpcResponse { Ok = true, ScanJob = queriedJob }
+                    : IpcResponse.Failure(queryError ?? "Tarama işi bulunamadı.");
+
+            case IpcCommands.CancelScanJob:
+                if (_scanJobs is null || string.IsNullOrWhiteSpace(request.JobId) || caller is null)
+                {
+                    return IpcResponse.Failure("Geçersiz tarama iptal isteği.");
+                }
+
+                (ScanJobSnapshot? cancelledJob, string? cancelError) = _scanJobs.Cancel(request.JobId, _getCallerId(caller), _isAdministrator(caller));
+                return cancelledJob is not null
+                    ? new IpcResponse { Ok = true, ScanJob = cancelledJob }
+                    : IpcResponse.Failure(cancelError ?? "Tarama işi iptal edilemedi.");
+
             default:
                 return IpcResponse.Failure($"Bilinmeyen komut: {request.Command}");
         }
@@ -253,6 +307,52 @@ internal sealed partial class PipeServer : IDisposable
             result = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         });
         return result;
+    }
+
+    private static string GetCallerSid(NamedPipeServerStream pipe)
+    {
+        string sid = string.Empty;
+        pipe.RunAsClient(() =>
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            sid = identity.User?.Value ?? identity.Name;
+        });
+        return sid;
+    }
+
+    private static bool CallerCanReadPaths(NamedPipeServerStream pipe, IReadOnlyList<string> paths)
+    {
+        bool allowed = false;
+        pipe.RunAsClient(() =>
+        {
+            try
+            {
+                foreach (string rawPath in paths)
+                {
+                    string full = Path.GetFullPath(rawPath);
+                    if (File.Exists(full))
+                    {
+                        using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    }
+                    else if (Directory.Exists(full))
+                    {
+                        _ = Directory.EnumerateFileSystemEntries(full).Take(1).ToList();
+                    }
+                    else
+                    {
+                        allowed = false;
+                        return;
+                    }
+                }
+
+                allowed = true;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException)
+            {
+                allowed = false;
+            }
+        });
+        return allowed;
     }
 
     /// <inheritdoc/>

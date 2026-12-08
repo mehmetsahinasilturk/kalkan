@@ -12,7 +12,7 @@
 | FAZ 1 | Windows Defender Non-Interference | FAZ 0 | P0 | COMPLETE |
 | FAZ 2 | Scan Verdict & Coverage Integrity | FAZ 1 | P1 | COMPLETE |
 | FAZ 3 | Secure IPC & Service Architecture | FAZ 2 | P1 | COMPLETE |
-| FAZ 4 | Unified Scanning Architecture | FAZ 3 | P0 | NOT_STARTED |
+| FAZ 4 | Unified Scanning Architecture | FAZ 3 | P0 | COMPLETE |
 | FAZ 5 | Scan Cache, TOCTOU & File Integrity | FAZ 2, 4 | P1 | NOT_STARTED |
 | FAZ 6 | Realtime Protection Reliability | FAZ 5 | P1 | NOT_STARTED |
 | FAZ 7 | Quarantine v2 & Data Recovery | FAZ 3 | P1 | NOT_STARTED |

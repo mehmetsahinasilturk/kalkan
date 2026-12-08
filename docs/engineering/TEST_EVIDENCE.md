@@ -22,3 +22,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 2,64 sn).
 - **Debug Testleri (Allowlist + FAZ 3):** `353/353` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase3-20261208-234959\debug-phase3.trx`.
 - **Release Testleri (Allowlist + FAZ 3):** `353/353` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase3-20261208-234959\release-phase3.trx`.
+## FAZ 4 — Unified Scanning Architecture (2026-12-08 23:53:49 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 16,68 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 21,89 sn).
+- **Debug Testleri (Allowlist + FAZ 4):** `357/357` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase4-20261208-235349\debug-phase4.trx`.
+- **Release Testleri (Allowlist + FAZ 4):** `357/357` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase4-20261208-235349\release-phase4.trx`.

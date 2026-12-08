@@ -266,6 +266,39 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         return summary is not null;
     }
 
+    /// <summary>
+    /// İsteğe bağlı (UI/IPC) taramayı servisin güncel motorlarıyla çalıştırır; otomatik karantina uygulamaz.
+    /// Başka bir tarama sürüyorsa <c>null</c> döner.
+    /// </summary>
+    public async Task<ScanSummary?> RunOnDemandScanAsync(
+        IReadOnlyList<string> roots,
+        IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        EngineBundle? engines = _engines;
+        if (engines is null || !await _scanGate.WaitAsync(0, cancellationToken))
+        {
+            return null;
+        }
+
+        try
+        {
+            LogScanStarted(_logger, "ipc-job", roots.Count);
+            var options = Settings.Performance.ScanThreads > 0
+                ? new ScanOptions { Exclusions = BuildExclusions(), MaxDegreeOfParallelism = Settings.Performance.ScanThreads }
+                : new ScanOptions { Exclusions = BuildExclusions() };
+            ScanSummary summary = await engines.Orchestrator.ScanPathsAsync(roots, options, progress, cancellationToken);
+            engines.Cache?.Flush();
+            Interlocked.Add(ref _filesScanned, summary.FilesScanned);
+            Interlocked.Add(ref _threats, summary.Threats.Count);
+            return summary;
+        }
+        finally
+        {
+            _scanGate.Release();
+        }
+    }
+
     /// <summary>Verilen yolları tarar (zamanlanmış veya elle). Aynı anda yalnızca bir tarama çalışır.</summary>
     /// <returns>Tarama özeti; başka bir tarama sürüyorsa <c>null</c>.</returns>
     public async Task<ScanSummary?> RunScanAsync(IReadOnlyList<string> roots, string trigger, CancellationToken cancellationToken)

@@ -3,7 +3,7 @@
 | ID | Risk | Durum | Etkilenen Dosyalar | Düzeltme / Kalan Risk |
 | :--- | :--- | :--- | :--- | :--- |
 | P0-1 | Kurulumda otomatik Windows Defender istisnası (`Add-MpPreference`) | CLOSED (FAZ 1) | `Build-Setup.ps1`, `build\installer\KalkanSetup.iss`, `build\package\Install-Kalkan.ps1` | Satırlar kaldırılıyor + statik regresyon testi ekleniyor. Mevcut kullanıcı istisnalarına dokunulmaz. |
-| P0-2 | UI taramalarının servisin güncel YARA/Hash DB'si yerine `%LOCALAPPDATA%` okuması + `EngineErrors` gizlenmesi | OPEN (FAZ 4) | `src\Kalkan.UI\AppController.cs`, `ScanServices.cs`, `ScanViewModel.cs` | Servis Scan Job API üzerinden birleştirilecek. |
+| P0-2 | UI taramalarının servisin güncel YARA/Hash DB'si yerine `%LOCALAPPDATA%` okuması + `EngineErrors` gizlenmesi | CLOSED (FAZ 4) | `src\Kalkan.UI\AppController.cs`, `ScanServices.cs`, `ScanViewModel.cs` | Servis Scan Job API üzerinden birleştirilecek. |
 | P0-3 | Arka planda uygulanmayan Ebeveyn Denetimi, sahte `BAĞLI` gösteren WireGuard, zamanlayıcıya bağlanmamış Gizlilik uyarısı | OPEN (FAZ 15) | `ParentalControlService.cs`, `VpnCenterService.cs`, `PrivacyShieldViewModel.cs`, `AppController.cs` | Gerçek işletim sistemi doğrulaması ve dürüst durum bildirimi eklenecek. |
 | P0-4 | `VpnCenterUiTests` testinin canlı `wireguard.exe` servisi kurma/kaldırma yan etkisi | OPEN (FAZ 15) | `tests\Kalkan.Tests\UI\VpnCenterUiTests.cs` | FAZ 0/1 allowlist dışında tutuldu; süreç çalıştırıcı soyutlanacak. |
 | P1-1 | `VerdictAggregator` içerik motoru hatasında `Clean` dönmesi | CLOSED (FAZ 2) | `src\Kalkan.Core\Scanning\VerdictAggregator.cs` | Tarama kapsamı (`Complete`/`Partial`/`Failed`) ayrılacak. |
