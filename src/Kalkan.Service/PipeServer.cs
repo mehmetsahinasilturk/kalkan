@@ -19,6 +19,8 @@ namespace Kalkan.Service;
 internal sealed partial class PipeServer : IDisposable
 {
     private const int MaxInstances = 8;
+    private const int MaxScanPathsPerRequest = 64;
+    private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(5);
 
     private readonly ProtectionCore _core;
     private readonly string _pipeName;
@@ -28,6 +30,7 @@ internal sealed partial class PipeServer : IDisposable
     private readonly Func<KalkanSettings, Task> _applySettings;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _connectionSlots = new(MaxInstances, MaxInstances);
     private readonly List<Task> _loops = [];
 
     public PipeServer(
@@ -48,25 +51,34 @@ internal sealed partial class PipeServer : IDisposable
         _isAdministrator = isAdministrator ?? CallerIsAdministrator;
     }
 
-    /// <summary>Dinlemeye başlar.</summary>
+    /// <summary>Dinlemeye başlar. İlk boru örneği <see cref="PipeOptions.FirstPipeInstance"/> ile açılır.</summary>
     public void Start()
     {
-        for (int i = 0; i < 2; i++)
-        {
-            _loops.Add(Task.Run(() => AcceptLoopAsync(_stop.Token)));
-        }
+        NamedPipeServerStream firstPipe = CreatePipe(firstInstance: true);
+        _loops.Add(Task.Run(() => AcceptLoopAsync(firstPipe, _stop.Token)));
     }
 
-    private async Task AcceptLoopAsync(CancellationToken cancellationToken)
+    private async Task AcceptLoopAsync(NamedPipeServerStream? initialPipe, CancellationToken cancellationToken)
     {
+        NamedPipeServerStream? nextPipe = initialPipe;
         while (!cancellationToken.IsCancellationRequested)
         {
             NamedPipeServerStream? pipe = null;
+            bool slotAcquired = false;
             try
             {
-                pipe = CreatePipe();
+                await _connectionSlots.WaitAsync(cancellationToken);
+                slotAcquired = true;
+
+                pipe = nextPipe ?? CreatePipe(firstInstance: false);
+                nextPipe = null;
+
                 await pipe.WaitForConnectionAsync(cancellationToken);
-                await HandleAsync(pipe, cancellationToken);
+
+                NamedPipeServerStream connected = pipe;
+                pipe = null;
+                slotAcquired = false;
+                _ = HandleAndDisposeAsync(connected, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -83,11 +95,42 @@ internal sealed partial class PipeServer : IDisposable
                 {
                     await pipe.DisposeAsync();
                 }
+
+                if (slotAcquired)
+                {
+                    _connectionSlots.Release();
+                }
             }
+        }
+
+        if (nextPipe is not null)
+        {
+            await nextPipe.DisposeAsync();
         }
     }
 
-    private NamedPipeServerStream CreatePipe()
+    private async Task HandleAndDisposeAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await HandleAsync(pipe, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Normal durdurma.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            LogConnectionFailed(_logger, ex.GetType().Name + ": " + ex.Message);
+        }
+        finally
+        {
+            await pipe.DisposeAsync();
+            _connectionSlots.Release();
+        }
+    }
+
+    private NamedPipeServerStream CreatePipe(bool firstInstance)
     {
         var security = new PipeSecurity();
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
@@ -101,14 +144,15 @@ internal sealed partial class PipeServer : IDisposable
         security.AddAccessRule(new PipeAccessRule(admins, PipeAccessRights.FullControl, AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(users, PipeAccessRights.ReadWrite, AccessControlType.Allow));
 
+        PipeOptions options = PipeOptions.Asynchronous | (firstInstance ? PipeOptions.FirstPipeInstance : PipeOptions.None);
         return NamedPipeServerStreamAcl.Create(
-            _pipeName, PipeDirection.InOut, MaxInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
+            _pipeName, PipeDirection.InOut, MaxInstances, PipeTransmissionMode.Byte, options, 0, 0, security);
     }
 
     private async Task HandleAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        timeout.CancelAfter(ConnectionTimeout);
 
         IpcResponse response;
         try
@@ -123,14 +167,18 @@ internal sealed partial class PipeServer : IDisposable
         {
             response = IpcResponse.Failure("İstek ayrıştırılamadı.");
         }
+        catch (IOException ex) when (ex.Message.Contains("büyük", StringComparison.OrdinalIgnoreCase))
+        {
+            response = IpcResponse.Failure("İstek boyutu izin verilen sınırı aşıyor.");
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return; // İstemci süresinde göndermedi.
         }
 
         byte[] payload = [.. JsonSerializer.SerializeToUtf8Bytes(response, IpcJson.Options), (byte)'\n'];
-        await pipe.WriteAsync(payload, cancellationToken);
-        await pipe.FlushAsync(cancellationToken);
+        await pipe.WriteAsync(payload, timeout.Token);
+        await pipe.FlushAsync(timeout.Token);
         pipe.WaitForPipeDrain();
     }
 
@@ -163,9 +211,9 @@ internal sealed partial class PipeServer : IDisposable
 
             case IpcCommands.Scan:
                 IReadOnlyList<string> paths = request.Paths ?? [];
-                if (paths.Count == 0 || paths.Any(p => !Path.IsPathFullyQualified(p)))
+                if (paths.Count is 0 or > MaxScanPathsPerRequest || paths.Any(p => string.IsNullOrWhiteSpace(p) || !Path.IsPathFullyQualified(p)))
                 {
-                    return IpcResponse.Failure("Tam (mutlak) yol verilmeli.");
+                    return IpcResponse.Failure($"1 ile {MaxScanPathsPerRequest} arasında tam (mutlak) yol verilmeli.");
                 }
 
                 return _startScan(paths)
@@ -220,6 +268,7 @@ internal sealed partial class PipeServer : IDisposable
             // İptal edilen döngüler.
         }
 
+        _connectionSlots.Dispose();
         _stop.Dispose();
     }
 

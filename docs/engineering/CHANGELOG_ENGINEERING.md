@@ -14,3 +14,7 @@
 - `ScanCoverage` (`Complete`, `Partial`, `Failed`) ve `VerdictAggregator.Evaluate` eklendi.
 - `ScanOrchestrator` yalnızca tam ve sağlıklı taramaları önbelleğe alır; `ScanViewModel` eksik kapsam uyarılarını gösterir.
 - `tests\Kalkan.Tests\Core\ScanVerdictCoverageTests.cs` (10 senaryo) eklendi.
+## FAZ 3 (2026-12-08) — COMPLETE
+- `PipeServer` ilk boru örneği `FirstPipeInstance`, `SemaphoreSlim(MaxInstances)` eşzamanlı bağlantı koruması ve 5 sn zaman aşımı ile sertleştirildi.
+- `ServiceClient.ReadLineAsync` 4 KB `ArrayPool<byte>` tamponlu okumaya geçirildi.
+- `tests\Kalkan.Tests\Service\IpcSecurityTests.cs` (9 test) eklendi.
