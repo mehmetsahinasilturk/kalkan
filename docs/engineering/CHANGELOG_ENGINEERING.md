@@ -48,3 +48,7 @@
 - `AppPaths.RollbackVaultDirectory` ve `ProtectionCore.EnsureProtectedDirectory` ile Sürüm Kasası NTFS ACL korumasına alındı.
 - `WindowsActiveRansomwareService` içine `NtQueryInformationProcess` ebeveyn süreç istihbaratı, `ReparsePoint` engeli ve atomik geri sarma eklendi.
 - `tests\Kalkan.Tests\Service\RansomwareShieldHardeningTests.cs` (4 test) eklendi; `P1-8` kapatıldı.
+## FAZ 12 (2026-12-09) — COMPLETE
+- `ScriptAndDocumentAnalyzer` eklendi: PowerShell/VBS/BAT/HTA betik, Office OpenXML makro/harici şablon, PDF JS/OpenAction ve ZIP Zip-Slip/çift uzantı/zip-bomb analizi.
+- `HeuristicEngine` PE olmayan dosyalar için `ScriptAndDocumentAnalyzer` ile genişletildi.
+- `tests\Kalkan.Tests\Engines\ScriptDocumentArchiveTests.cs` (6 test) eklendi; `P1-8` kapatıldı.

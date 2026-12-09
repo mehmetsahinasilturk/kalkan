@@ -71,6 +71,7 @@ public sealed class HeuristicEngine : IScanEngine
 
         var hits = new List<HeuristicHit>();
         AddNameHits(target.DisplayPath, hits);
+        bool analyzedAsPe = false;
 
         if (target.Length >= 64)
         {
@@ -81,6 +82,7 @@ public sealed class HeuristicEngine : IScanEngine
             if (await stream.ReadAtLeastAsync(header, 2, throwOnEndOfStream: false, cancellationToken) == 2
                 && PeAnalyzer.LooksLikePe(header))
             {
+                analyzedAsPe = true;
                 if (target.Length > _options.MaxFileBytes)
                 {
                     return hits.Count == 0
@@ -101,6 +103,11 @@ public sealed class HeuristicEngine : IScanEngine
                     hits.AddRange(Evaluate(pe, _options));
                 }
             }
+        }
+
+        if (!analyzedAsPe)
+        {
+            await ScriptAndDocumentAnalyzer.AnalyzeAsync(target, hits, cancellationToken);
         }
 
         return Result(hits);

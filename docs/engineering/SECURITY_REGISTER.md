@@ -13,5 +13,5 @@
 | P1-5 | Karantina kimlik doğrulamasız AES-CTR ve SQLite düz metin anahtarları | CLOSED (FAZ 7) | `QuarantineVault.cs`, `AesCtrTransform.cs`, `QuarantineIndex.cs` | `KALKANQ2` chunked AES-256-GCM + DPAPI anahtar koruması (`KALKANQ1` okuma korunacak). |
 | P1-6 | `SelfUpdater` imzasız manifest + `entry.Length` zip-bomb + MalwareBazaar sınırsız zip okuma | CLOSED (FAZ 8) | `SelfUpdater.cs`, `MalwareBazaarSource.cs` | Asimetrik imza + key pinning + gerçek bayt sayımı. |
 | P1-7 | Trust Engine çevrimdışı iptal kapalı + geçerli imzanın sezgisel uyarıyı silmesi | CLOSED (FAZ 9) | `AuthenticodeTrustProvider.cs`, `VerdictAggregator.cs` | Önbellekli iptal kontrolü ve güven/karar ayrımı. |
-| P1-8 | Bölünmüş Ransomware koruması + korumasız `%LOCALAPPDATA%\Kalkan\rollback` | OPEN (FAZ 11) | `RansomwareDetector.cs`, `ActiveRansomwareService.cs` | Servis merkezli tek mimari + ACL korumalı rollback kasası. |
+| P1-8 | Bölünmüş Ransomware koruması + korumasız `%LOCALAPPDATA%\Kalkan\rollback` | CLOSED (FAZ 11) | `RansomwareDetector.cs`, `ActiveRansomwareService.cs` | Servis merkezli tek mimari + ACL korumalı rollback kasası. |
 | P1-9 | WireGuard özel anahtarlarının düz metin JSON/conf saklanması | OPEN (FAZ 15) | `VpnCenterService.cs` | DPAPI koruması ve kısıtlı ACL. |
