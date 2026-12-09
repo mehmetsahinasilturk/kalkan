@@ -77,3 +77,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 15,00 sn).
 - **Debug Testleri (Allowlist + FAZ 14):** `407/407` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase14-20261209-133417\debug-phase14.trx`.
 - **Release Testleri (Allowlist + FAZ 14):** `407/407` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase14-20261209-133417\release-phase14.trx`.
+## FAZ 15 — VPN, Privacy & Parental Control Honesty & Hardening (2026-12-09 13:41:12 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 13,04 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 13,33 sn).
+- **Debug Testleri (Allowlist + FAZ 15):** `412/412` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 11 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase15-20261209-134112\debug-phase15.trx`.
+- **Release Testleri (Allowlist + FAZ 15):** `412/412` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase15-20261209-134112\release-phase15.trx`.

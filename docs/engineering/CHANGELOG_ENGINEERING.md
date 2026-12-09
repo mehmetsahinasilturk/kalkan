@@ -60,3 +60,6 @@
 - `WindowsFirewallService` içinde `nissrv.exe` / `securityhealthservice.exe` koruması, `.exe`/`ReparsePoint` kontrolü, hex `ruleId` doğrulaması ve CGNAT/multicast ayrımı eklendi.
 - `WebFilter.InspectUrlRisk` ile URL kimlik avı/gizleme göstergeleri eklendi.
 - `tests\Kalkan.Tests\UI\NetworkFirewallHardeningTests.cs` (6 test) eklendi.
+## FAZ 15 (2026-12-09) — COMPLETE
+- `LocalVpnCenterService` içinde dürüst WireGuard bağlantı durumu (`P0-3`), süreç çalıştırıcı soyutlaması (`P0-4`) ve DPAPI + kısıtlı ACL anahtar koruması (`P1-9`) uygulandı.
+- `VpnCenterUiTests` canlı `wireguard.exe` yan etkisinden arındırıldı; `VpnPrivacyParentalHardeningTests` (4 test) eklendi.
