@@ -63,3 +63,7 @@
 ## FAZ 15 (2026-12-09) — COMPLETE
 - `LocalVpnCenterService` içinde dürüst WireGuard bağlantı durumu (`P0-3`), süreç çalıştırıcı soyutlaması (`P0-4`) ve DPAPI + kısıtlı ACL anahtar koruması (`P1-9`) uygulandı.
 - `VpnCenterUiTests` canlı `wireguard.exe` yan etkisinden arındırıldı; `VpnPrivacyParentalHardeningTests` (4 test) eklendi.
+## FAZ 16 (2026-12-09) — COMPLETE (v0.6.0)
+- `Directory.Build.props` sürümü `0.6.0` olarak yükseltildi.
+- `tests\Kalkan.Tests\Security\ProductizationTests.cs` (3 test) ile sürüm, `SECURITY_REGISTER.md` kapanışı ve paketleme betikleri doğrulandı.
+- FAZ 0–16 tamamlandı; tüm P0/P1 güvenlik kayıtları `CLOSED` (Debug/Release `415/415`).
