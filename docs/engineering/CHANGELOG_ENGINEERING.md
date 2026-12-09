@@ -26,3 +26,6 @@
 - `ScanOptions.BypassCache` eklendi; `ScanOrchestrator` önbellek eşleşmesinde tam SHA-256 doğrulaması ve tarama sonrası TOCTOU kontrolü yapar.
 - `ProtectionCore.OnEngineHealthChanged` motor kurtarmasında `ScanCacheStamp` damgasını yeniler.
 - `tests\Kalkan.Tests\Core\ScanCacheAndToctouTests.cs` (3 test) eklendi.
+## FAZ 6 (2026-12-09) — COMPLETE
+- `RealtimeMonitor` `DropOldest` taşmasında `OnItemDropped` ile `_pending` temizliği ve `DroppedEvents` sayacı düzeltildi; `Enqueue` atomik hale getirildi.
+- `tests\Kalkan.Tests\Service\RealtimeReliabilityTests.cs` (3 test) eklendi.

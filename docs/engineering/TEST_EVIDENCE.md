@@ -32,3 +32,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 56,38 sn).
 - **Debug Testleri (Allowlist + FAZ 5):** `360/360` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase5-20261208-235808\debug-phase5.trx`.
 - **Release Testleri (Allowlist + FAZ 5):** `360/360` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 15 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase5-20261208-235808\release-phase5.trx`.
+## FAZ 6 — Realtime Protection Reliability (2026-12-09 10:19:27 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 20,14 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 22,77 sn).
+- **Debug Testleri (Allowlist + FAZ 6):** `363/363` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase6-20261209-101927\debug-phase6.trx`.
+- **Release Testleri (Allowlist + FAZ 6):** `363/363` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase6-20261209-101927\release-phase6.trx`.
