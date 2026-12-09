@@ -52,3 +52,7 @@
 - `ScriptAndDocumentAnalyzer` eklendi: PowerShell/VBS/BAT/HTA betik, Office OpenXML makro/harici şablon, PDF JS/OpenAction ve ZIP Zip-Slip/çift uzantı/zip-bomb analizi.
 - `HeuristicEngine` PE olmayan dosyalar için `ScriptAndDocumentAnalyzer` ile genişletildi.
 - `tests\Kalkan.Tests\Engines\ScriptDocumentArchiveTests.cs` (6 test) eklendi; `P1-8` kapatıldı.
+## FAZ 13 (2026-12-09) — COMPLETE
+- `UsbThreatInspector` eklendi: `autorun.inf`, zararlı `.lnk` (ASCII/UTF-16LE), gizli çalıştırılabilir ve gizli klasör taklidi (`FolderImpersonation`) denetimi.
+- `UsbMonitor` yeni sürücü takıldığında `UsbThreatInspector.InspectDrive` çalıştıracak şekilde güncellendi.
+- `tests\Kalkan.Tests\Service\UsbProtectionTests.cs` (6 test) eklendi.

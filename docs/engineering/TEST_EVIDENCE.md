@@ -67,3 +67,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 3,86 sn).
 - **Debug Testleri (Allowlist + FAZ 12):** `395/395` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase12-20261209-132307\debug-phase12.trx`.
 - **Release Testleri (Allowlist + FAZ 12):** `395/395` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase12-20261209-132307\release-phase12.trx`.
+## FAZ 13 — USB Protection (2026-12-09 13:28:59 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 11,95 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 12,36 sn).
+- **Debug Testleri (Allowlist + FAZ 13):** `401/401` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase13-20261209-132859\debug-phase13.trx`.
+- **Release Testleri (Allowlist + FAZ 13):** `401/401` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase13-20261209-132859\release-phase13.trx`.

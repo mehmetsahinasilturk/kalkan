@@ -21,7 +21,7 @@
 | FAZ 10 | Heuristic PE Analysis | FAZ 9 | P2 | COMPLETE |
 | FAZ 11 | Process Intelligence & Ransomware Shield | FAZ 3, 6 | P1 | COMPLETE |
 | FAZ 12 | Script, Document & Archive Analysis | FAZ 2, 10 | P2 | COMPLETE |
-| FAZ 13 | USB Protection | FAZ 4 | P2 | NOT_STARTED |
+| FAZ 13 | USB Protection | FAZ 4 | P2 | COMPLETE |
 | FAZ 14 | Network, Web & Firewall Protection | FAZ 3 | P2 | NOT_STARTED |
 | FAZ 15 | VPN, Privacy & Parental Control Honesty & Hardening | FAZ 3 | P0/P1 | NOT_STARTED |
 | FAZ 16 | Enterprise Modular UI & Productization | FAZ 1–15 | P2 | NOT_STARTED |

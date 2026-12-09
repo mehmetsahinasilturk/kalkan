@@ -19,4 +19,5 @@
 | FAZ 10 — Heuristic PE Analysis | COMPLETE | PASS | PASS | PASS | PE overlay/TLS/anti-debug/MiniDumpWriteDump kuralları eklendi; Debug/Release 385/385 (`phase10-20261209-112050`) |
 | FAZ 11 — Process Intel & Ransomware Shield | COMPLETE | PASS | PASS | PASS | P1-8 kapatıldı; Debug/Release 389/389 (`phase11-20261209-112902`) |
 | FAZ 12 — Script, Doc & Archive Analysis | COMPLETE | PASS | PASS | PASS | Betik/Office/PDF/ZIP sezgisel analizi eklendi; Debug/Release 395/395 (`phase12-20261209-132307`) |
-| FAZ 13–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 13 — USB Protection | COMPLETE | PASS | PASS | PASS | UsbThreatInspector + UsbMonitor entegrasyonu; Debug/Release 401/401 (`phase13-20261209-132859`) |
+| FAZ 14–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |

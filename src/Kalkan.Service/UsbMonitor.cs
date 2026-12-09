@@ -13,6 +13,7 @@ internal sealed partial class UsbMonitor
 
     private readonly Func<IReadOnlyList<string>> _listDrives;
     private readonly Func<string, CancellationToken, Task<bool>> _onInserted;
+    private readonly Action<string, IReadOnlyList<UsbFinding>>? _onFindings;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
@@ -21,10 +22,19 @@ internal sealed partial class UsbMonitor
 
     /// <param name="listDrives">Hazır çıkarılabilir sürücülerin kök yolları.</param>
     /// <param name="onInserted">Yeni sürücü için çağrılır; tarama başlatılamadıysa (başka tarama sürüyor) <c>false</c> döndürür ve birkaç kez yeniden denenir.</param>
-    public UsbMonitor(Func<IReadOnlyList<string>> listDrives, Func<string, CancellationToken, Task<bool>> onInserted, TimeProvider? time = null, ILogger? logger = null)
+    /// <param name="time">Zaman sağlayıcı.</param>
+    /// <param name="logger">Günlükleyici.</param>
+    /// <param name="onFindings">Sürücüde autorun/LNK/gizli yürütülebilir bulgusu çıkarsa çağrılır.</param>
+    public UsbMonitor(
+        Func<IReadOnlyList<string>> listDrives,
+        Func<string, CancellationToken, Task<bool>> onInserted,
+        TimeProvider? time = null,
+        ILogger? logger = null,
+        Action<string, IReadOnlyList<UsbFinding>>? onFindings = null)
     {
         _listDrives = listDrives;
         _onInserted = onInserted;
+        _onFindings = onFindings;
         _time = time ?? TimeProvider.System;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
     }
@@ -92,6 +102,13 @@ internal sealed partial class UsbMonitor
                 continue;
             }
 
+            IReadOnlyList<UsbFinding> usbFindings = UsbThreatInspector.InspectDrive(root);
+            if (usbFindings.Count > 0)
+            {
+                LogUsbFindings(_logger, root, usbFindings.Count);
+                _onFindings?.Invoke(root, usbFindings);
+            }
+
             bool started;
             try
             {
@@ -129,4 +146,7 @@ internal sealed partial class UsbMonitor
 
     [LoggerMessage(EventId = 3602, Level = LogLevel.Warning, Message = "Çıkarılabilir sürücü taranamadı (başka tarama sürüyordu): {Root}")]
     private static partial void LogGaveUp(ILogger logger, string root);
+
+    [LoggerMessage(EventId = 3603, Level = LogLevel.Warning, Message = "Çıkarılabilir sürücüde {Count} adet USB tehdit göstergesi tespit edildi: {Root}")]
+    private static partial void LogUsbFindings(ILogger logger, string root, int count);
 }
