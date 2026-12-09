@@ -37,3 +37,6 @@
 - `SelfUpdater` ECDSA-P256 açık anahtar sabitlemeli manifest imza doğrulaması ve gerçek bayt sayımlı zip-bomb koruması eklendi.
 - `MalwareBazaarSource` açılmış veri boyut (250 MB) ve satır (2.000.000) sınırıyla sertleştirildi.
 - `tests\Kalkan.Tests\Updater\UpdaterSecurityTests.cs` (6 test) eklendi.
+## FAZ 9 (2026-12-09) — COMPLETE
+- `AuthenticodeTrustProvider` yerel önbellekli iptal denetimi (`WTD_REVOKE_WHOLECHAIN` + `WTD_REVOCATION_CHECK_CHAIN` + `WTD_CACHE_ONLY_URL_RETRIEVAL`) ve `MD2`/`MD4` reddi ile sertleştirildi.
+- `tests\Kalkan.Tests\Engines\AuthenticodeTrustHardeningTests.cs` (6 test vakası) eklendi.

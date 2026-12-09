@@ -47,3 +47,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 12,98 sn).
 - **Debug Testleri (Allowlist + FAZ 8):** `373/373` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase8-20261209-110736\debug-phase8.trx`.
 - **Release Testleri (Allowlist + FAZ 8):** `373/373` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase8-20261209-110736\release-phase8.trx`.
+## FAZ 9 — Authenticode & Trust Engine (2026-12-09 11:14:34 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 7,29 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 5,77 sn).
+- **Debug Testleri (Allowlist + FAZ 9):** `379/379` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase9-20261209-111434\debug-phase9.trx`.
+- **Release Testleri (Allowlist + FAZ 9):** `379/379` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase9-20261209-111434\release-phase9.trx`.

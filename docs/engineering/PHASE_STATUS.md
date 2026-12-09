@@ -15,4 +15,5 @@
 | FAZ 6 — Realtime Protection Reliability | COMPLETE | PASS | PASS | PASS | P1-3 kapatıldı; Debug/Release 363/363 (`phase6-20261209-101927`) |
 | FAZ 7 — Quarantine v2 & Data Recovery | COMPLETE | PASS | PASS | PASS | P1-5 kapatıldı; Debug/Release 367/367 (`phase7-20261209-110222`) |
 | FAZ 8 — Secure Updater & Threat Intel | COMPLETE | PASS | PASS | PASS | P1-6 kapatıldı; Debug/Release 373/373 (`phase8-20261209-110736`) |
-| FAZ 9–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 9 — Authenticode & Trust Engine | COMPLETE | PASS | PASS | PASS | P1-7 kapatıldı; Debug/Release 379/379 (`phase9-20261209-111434`) |
+| FAZ 10–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
