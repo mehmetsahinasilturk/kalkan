@@ -454,6 +454,13 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         if (snapshot.State == EngineHealthState.Healthy)
         {
             string version = snapshot.EngineVersion ?? "?";
+            if (Settings.Performance.UseScanCache && _database is not null && _engines is { } bundle)
+            {
+                var refreshedCache = new SqliteScanCache(_database, ScanCacheStamp.Compute(_paths, bundle.Descriptions, _database), _time);
+                refreshedCache.Purge();
+                bundle.Orchestrator.UseCache(refreshedCache);
+            }
+
             Events.Add(new ProtectionEvent(_time.GetUtcNow(), "engine", Detail: $"{snapshot.EngineName} motoru yeniden bağlandı ({version})."));
             LogEngineRecovered(_logger, snapshot.EngineName, version);
         }

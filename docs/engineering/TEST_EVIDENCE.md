@@ -27,3 +27,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 21,89 sn).
 - **Debug Testleri (Allowlist + FAZ 4):** `357/357` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase4-20261208-235349\debug-phase4.trx`.
 - **Release Testleri (Allowlist + FAZ 4):** `357/357` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase4-20261208-235349\release-phase4.trx`.
+## FAZ 5 — Scan Cache, TOCTOU & File Integrity (2026-12-08 23:58:08 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 23,78 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 56,38 sn).
+- **Debug Testleri (Allowlist + FAZ 5):** `360/360` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase5-20261208-235808\debug-phase5.trx`.
+- **Release Testleri (Allowlist + FAZ 5):** `360/360` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 15 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase5-20261208-235808\release-phase5.trx`.

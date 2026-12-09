@@ -22,3 +22,7 @@
 - `ScanJobManager`, `ProtectionCore.RunOnDemandScanAsync` ve IPC `StartScanJob`/`GetScanJob`/`CancelScanJob` komutları eklendi.
 - `ServiceScanRunner` ile UI taramaları servisin güncel motorlarına bağlandı (servis kapalıysa yerel yedek).
 - `tests\Kalkan.Tests\Service\UnifiedScanJobTests.cs` (4 test) eklendi.
+## FAZ 5 (2026-12-08) — COMPLETE
+- `ScanOptions.BypassCache` eklendi; `ScanOrchestrator` önbellek eşleşmesinde tam SHA-256 doğrulaması ve tarama sonrası TOCTOU kontrolü yapar.
+- `ProtectionCore.OnEngineHealthChanged` motor kurtarmasında `ScanCacheStamp` damgasını yeniler.
+- `tests\Kalkan.Tests\Core\ScanCacheAndToctouTests.cs` (3 test) eklendi.
