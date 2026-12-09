@@ -33,3 +33,7 @@
 - `QuarantineVault` 64 KB parçalı AES-256-GCM + AAD (`KALKANQ2`) biçimine yükseltildi; `KALKANQ1` geriye dönük okuma korundu.
 - `QuarantineIndex` Windows üzerinde DPAPI (`DP01`) anahtar koruması eklendi; geri yükleme kasa içi doğrulama sonrası atomik taşınır.
 - `tests\Kalkan.Tests\Storage\QuarantineV2Tests.cs` (4 test) eklendi.
+## FAZ 8 (2026-12-09) — COMPLETE
+- `SelfUpdater` ECDSA-P256 açık anahtar sabitlemeli manifest imza doğrulaması ve gerçek bayt sayımlı zip-bomb koruması eklendi.
+- `MalwareBazaarSource` açılmış veri boyut (250 MB) ve satır (2.000.000) sınırıyla sertleştirildi.
+- `tests\Kalkan.Tests\Updater\UpdaterSecurityTests.cs` (6 test) eklendi.

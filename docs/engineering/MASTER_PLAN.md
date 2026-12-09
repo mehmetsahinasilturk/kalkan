@@ -16,7 +16,7 @@
 | FAZ 5 | Scan Cache, TOCTOU & File Integrity | FAZ 2, 4 | P1 | COMPLETE |
 | FAZ 6 | Realtime Protection Reliability | FAZ 5 | P1 | COMPLETE |
 | FAZ 7 | Quarantine v2 & Data Recovery | FAZ 3 | P1 | COMPLETE |
-| FAZ 8 | Secure Updater & Threat Intelligence | FAZ 1 | P1 | NOT_STARTED |
+| FAZ 8 | Secure Updater & Threat Intelligence | FAZ 1 | P1 | COMPLETE |
 | FAZ 9 | Authenticode & Trust Engine | FAZ 2 | P1 | NOT_STARTED |
 | FAZ 10 | Heuristic PE Analysis | FAZ 9 | P2 | NOT_STARTED |
 | FAZ 11 | Process Intelligence & Ransomware Shield | FAZ 3, 6 | P1 | NOT_STARTED |

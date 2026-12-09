@@ -42,3 +42,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 7,57 sn).
 - **Debug Testleri (Allowlist + FAZ 7):** `367/367` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase7-20261209-110222\debug-phase7.trx`.
 - **Release Testleri (Allowlist + FAZ 7):** `367/367` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase7-20261209-110222\release-phase7.trx`.
+## FAZ 8 — Secure Updater & Threat Intelligence (2026-12-09 11:07:36 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 10,17 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 12,98 sn).
+- **Debug Testleri (Allowlist + FAZ 8):** `373/373` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase8-20261209-110736\debug-phase8.trx`.
+- **Release Testleri (Allowlist + FAZ 8):** `373/373` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase8-20261209-110736\release-phase8.trx`.

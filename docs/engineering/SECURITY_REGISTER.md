@@ -11,7 +11,7 @@
 | P1-3 | `RealtimeMonitor` `DropOldest` sessiz olay kaybı ve `_pending` sızıntısı | CLOSED (FAZ 6) | `src\Kalkan.Service\RealtimeMonitor.cs` | Kuyruk taşması sayaçları ve `_pending` temizliği düzeltilecek. |
 | P1-4 | Named Pipe `FirstPipeInstance` eksikliği ve 2-worker DoS | CLOSED (FAZ 3) | `src\Kalkan.Service\PipeServer.cs`, `ServiceClient.cs` | İlk örnek koruması, sınırlı eşzamanlılık ve tamponlu okuma. |
 | P1-5 | Karantina kimlik doğrulamasız AES-CTR ve SQLite düz metin anahtarları | CLOSED (FAZ 7) | `QuarantineVault.cs`, `AesCtrTransform.cs`, `QuarantineIndex.cs` | `KALKANQ2` chunked AES-256-GCM + DPAPI anahtar koruması (`KALKANQ1` okuma korunacak). |
-| P1-6 | `SelfUpdater` imzasız manifest + `entry.Length` zip-bomb + MalwareBazaar sınırsız zip okuma | OPEN (FAZ 8) | `SelfUpdater.cs`, `MalwareBazaarSource.cs` | Asimetrik imza + key pinning + gerçek bayt sayımı. |
+| P1-6 | `SelfUpdater` imzasız manifest + `entry.Length` zip-bomb + MalwareBazaar sınırsız zip okuma | CLOSED (FAZ 8) | `SelfUpdater.cs`, `MalwareBazaarSource.cs` | Asimetrik imza + key pinning + gerçek bayt sayımı. |
 | P1-7 | Trust Engine çevrimdışı iptal kapalı + geçerli imzanın sezgisel uyarıyı silmesi | OPEN (FAZ 9) | `AuthenticodeTrustProvider.cs`, `VerdictAggregator.cs` | Önbellekli iptal kontrolü ve güven/karar ayrımı. |
 | P1-8 | Bölünmüş Ransomware koruması + korumasız `%LOCALAPPDATA%\Kalkan\rollback` | OPEN (FAZ 11) | `RansomwareDetector.cs`, `ActiveRansomwareService.cs` | Servis merkezli tek mimari + ACL korumalı rollback kasası. |
 | P1-9 | WireGuard özel anahtarlarının düz metin JSON/conf saklanması | OPEN (FAZ 15) | `VpnCenterService.cs` | DPAPI koruması ve kısıtlı ACL. |

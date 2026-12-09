@@ -14,4 +14,5 @@
 | FAZ 5 — Scan Cache, TOCTOU & Integrity | COMPLETE | PASS | PASS | PASS | P1-2 kapatıldı; Debug/Release 360/360 (`phase5-20261208-235808`) |
 | FAZ 6 — Realtime Protection Reliability | COMPLETE | PASS | PASS | PASS | P1-3 kapatıldı; Debug/Release 363/363 (`phase6-20261209-101927`) |
 | FAZ 7 — Quarantine v2 & Data Recovery | COMPLETE | PASS | PASS | PASS | P1-5 kapatıldı; Debug/Release 367/367 (`phase7-20261209-110222`) |
-| FAZ 8–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 8 — Secure Updater & Threat Intel | COMPLETE | PASS | PASS | PASS | P1-6 kapatıldı; Debug/Release 373/373 (`phase8-20261209-110736`) |
+| FAZ 9–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
