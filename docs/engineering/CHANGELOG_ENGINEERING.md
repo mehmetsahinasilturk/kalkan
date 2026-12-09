@@ -56,3 +56,7 @@
 - `UsbThreatInspector` eklendi: `autorun.inf`, zararlı `.lnk` (ASCII/UTF-16LE), gizli çalıştırılabilir ve gizli klasör taklidi (`FolderImpersonation`) denetimi.
 - `UsbMonitor` yeni sürücü takıldığında `UsbThreatInspector.InspectDrive` çalıştıracak şekilde güncellendi.
 - `tests\Kalkan.Tests\Service\UsbProtectionTests.cs` (6 test) eklendi.
+## FAZ 14 (2026-12-09) — COMPLETE
+- `WindowsFirewallService` içinde `nissrv.exe` / `securityhealthservice.exe` koruması, `.exe`/`ReparsePoint` kontrolü, hex `ruleId` doğrulaması ve CGNAT/multicast ayrımı eklendi.
+- `WebFilter.InspectUrlRisk` ile URL kimlik avı/gizleme göstergeleri eklendi.
+- `tests\Kalkan.Tests\UI\NetworkFirewallHardeningTests.cs` (6 test) eklendi.

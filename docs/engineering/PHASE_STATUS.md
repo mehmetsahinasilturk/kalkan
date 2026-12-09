@@ -20,4 +20,5 @@
 | FAZ 11 — Process Intel & Ransomware Shield | COMPLETE | PASS | PASS | PASS | P1-8 kapatıldı; Debug/Release 389/389 (`phase11-20261209-112902`) |
 | FAZ 12 — Script, Doc & Archive Analysis | COMPLETE | PASS | PASS | PASS | Betik/Office/PDF/ZIP sezgisel analizi eklendi; Debug/Release 395/395 (`phase12-20261209-132307`) |
 | FAZ 13 — USB Protection | COMPLETE | PASS | PASS | PASS | UsbThreatInspector + UsbMonitor entegrasyonu; Debug/Release 401/401 (`phase13-20261209-132859`) |
-| FAZ 14–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 14 — Network, Web & Firewall | COMPLETE | PASS | PASS | PASS | Firewall enjeksiyon/Defender koruması + URL risk denetimi; Debug/Release 407/407 (`phase14-20261209-133417`) |
+| FAZ 15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |

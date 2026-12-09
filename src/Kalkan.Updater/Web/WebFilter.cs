@@ -165,6 +165,52 @@ public sealed class WebFilter
         }
     }
 
+    /// <summary>URL yapısındaki yüksek sinyalli kimlik avı/gizleme göstergelerini döndürür.</summary>
+    public static IReadOnlyList<string> InspectUrlRisk(string urlOrHost)
+    {
+        if (string.IsNullOrWhiteSpace(urlOrHost))
+        {
+            return [];
+        }
+
+        string text = urlOrHost.Trim();
+        if (!text.Contains("://", StringComparison.Ordinal))
+        {
+            text = "http://" + text;
+        }
+
+        if (!Uri.TryCreate(text, UriKind.Absolute, out Uri? uri))
+        {
+            return [];
+        }
+
+        var risks = new List<string>();
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            risks.Add("URL içinde '@' ile kimlik/alan adı gizleme örüntüsü");
+        }
+
+        if (uri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6)
+        {
+            risks.Add("Alan adı yerine doğrudan IP adresi kullanımı");
+        }
+        else
+        {
+            string idn = uri.IdnHost;
+            if (idn.Contains("xn--", StringComparison.OrdinalIgnoreCase))
+            {
+                risks.Add("Punycode (xn--) uluslararası alan adı (homograf riski)");
+            }
+
+            if (idn.Split('.', StringSplitOptions.RemoveEmptyEntries).Length >= 5)
+            {
+                risks.Add("Aşırı derin alt alan adı zinciri (kimlik avı göstergesi)");
+            }
+        }
+
+        return risks;
+    }
+
     internal static string Describe(WebCategory category) => category switch
     {
         WebCategory.Malware => "zararlı yazılım",

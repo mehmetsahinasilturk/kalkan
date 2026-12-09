@@ -58,7 +58,8 @@ internal sealed class WindowsFirewallService(AppPaths paths) : IFirewallService
     private static readonly HashSet<string> ProtectedExecutables = new(StringComparer.OrdinalIgnoreCase)
     {
         "csrss.exe", "lsass.exe", "services.exe", "smss.exe", "svchost.exe", "wininit.exe",
-        "winlogon.exe", "explorer.exe", "msmpeng.exe", "kalkan.exe", "kalkan-service.exe", "kalkan-ui.exe",
+        "winlogon.exe", "explorer.exe", "msmpeng.exe", "nissrv.exe", "securityhealthservice.exe",
+        "kalkan.exe", "kalkan-service.exe", "kalkan-ui.exe",
     };
 
     private string RulesFilePath => Path.Combine(paths.Root, "firewall-rules.json");
@@ -142,6 +143,16 @@ internal sealed class WindowsFirewallService(AppPaths paths) : IFirewallService
             throw new FileNotFoundException($"Uygulama dosyası bulunamadı: {fullPath}");
         }
 
+        if (!string.Equals(Path.GetExtension(fullPath), ".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("Yalnızca çalıştırılabilir (.exe) uygulama dosyaları engellenebilir.", nameof(executablePath));
+        }
+
+        if (File.GetAttributes(fullPath).HasFlag(FileAttributes.ReparsePoint))
+        {
+            throw new InvalidOperationException("Sembolik bağlantı hedefine güvenlik duvarı kuralı eklenemez.");
+        }
+
         string fileName = Path.GetFileName(fullPath);
         if (ProtectedExecutables.Contains(fileName))
         {
@@ -177,6 +188,10 @@ internal sealed class WindowsFirewallService(AppPaths paths) : IFirewallService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ruleId);
         string id = ruleId.Trim();
+        if (!IsValidRuleId(id))
+        {
+            throw new ArgumentException("Geçersiz güvenlik duvarı kural kimliği.", nameof(ruleId));
+        }
         await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", $"name=Kalkan-Block-Out-{id}"], ignoreFailure: true, cancellationToken);
         await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", $"name=Kalkan-Block-In-{id}"], ignoreFailure: true, cancellationToken);
 
@@ -214,8 +229,17 @@ internal sealed class WindowsFirewallService(AppPaths paths) : IFirewallService
             return false;
         }
 
+        // CGNAT (100.64.0.0/10) ve multicast/ayrılmış (224.0.0.0+)
+        if ((b0 == 100 && b1 is >= 64 and <= 127) || b0 >= 224)
+        {
+            return false;
+        }
+
         return true;
     }
+
+    internal static bool IsValidRuleId(string ruleId)
+        => ruleId.Length == 12 && ruleId.All(char.IsAsciiHexDigit);
 
     internal static bool IsProtectedExecutable(string path)
         => ProtectedExecutables.Contains(Path.GetFileName(path));
