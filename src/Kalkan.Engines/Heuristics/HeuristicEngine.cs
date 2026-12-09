@@ -71,6 +71,7 @@ public sealed class HeuristicEngine : IScanEngine
 
         var hits = new List<HeuristicHit>();
         AddNameHits(target.DisplayPath, hits);
+        bool analyzedAsPe = false;
 
         if (target.Length >= 64)
         {
@@ -81,6 +82,7 @@ public sealed class HeuristicEngine : IScanEngine
             if (await stream.ReadAtLeastAsync(header, 2, throwOnEndOfStream: false, cancellationToken) == 2
                 && PeAnalyzer.LooksLikePe(header))
             {
+                analyzedAsPe = true;
                 if (target.Length > _options.MaxFileBytes)
                 {
                     return hits.Count == 0
@@ -101,6 +103,11 @@ public sealed class HeuristicEngine : IScanEngine
                     hits.AddRange(Evaluate(pe, _options));
                 }
             }
+        }
+
+        if (!analyzedAsPe)
+        {
+            await ScriptAndDocumentAnalyzer.AnalyzeAsync(target, hits, cancellationToken);
         }
 
         return Result(hits);
@@ -163,9 +170,21 @@ public sealed class HeuristicEngine : IScanEngine
             }
         }
 
+        bool isPackedOrHighEntropy = packedCode is not null || packer is not null;
+
+        if (!pe.HasSecurityDirectory && pe.OverlaySize >= 512 * 1024 && pe.OverlayEntropy >= options.HighEntropyThreshold)
+        {
+            hits.Add(new HeuristicHit(15, $"İmzasız ve yüksek entropili büyük overlay ({pe.OverlaySize / 1024} KB, entropi {pe.OverlayEntropy:0.00})"));
+        }
+
+        if (pe.HasTlsDirectory && isPackedOrHighEntropy)
+        {
+            hits.Add(new HeuristicHit(15, "Paketlenmiş/yüksek entropili ikilide TLS geri çağrı dizini (giriş noktası öncesi yürütme)"));
+        }
+
         if (!pe.IsDotNet)
         {
-            hits.AddRange(EvaluateImports(pe, cygwinRuntime));
+            hits.AddRange(EvaluateImports(pe, cygwinRuntime, isPackedOrHighEntropy));
         }
 
         return hits;
@@ -175,7 +194,7 @@ public sealed class HeuristicEngine : IScanEngine
         => pe.Sections.Any(s => string.Equals(s.Name, ".autoloa", StringComparison.Ordinal))
         && pe.Sections.Any(s => string.Equals(s.Name, ".cygwin_", StringComparison.Ordinal));
 
-    private static IEnumerable<HeuristicHit> EvaluateImports(PeAnalysis pe, bool cygwinRuntime)
+    private static IEnumerable<HeuristicHit> EvaluateImports(PeAnalysis pe, bool cygwinRuntime, bool isPackedOrHighEntropy)
     {
         if (pe.IsDll)
         {
@@ -209,6 +228,16 @@ public sealed class HeuristicEngine : IScanEngine
         if (Has(pe, "setwindowshookexa", "setwindowshookexw") && Has(pe, "getasynckeystate", "getkeystate", "getkeyboardstate"))
         {
             yield return new HeuristicHit(15, "Klavye kancası ve tuş durumu API'leri birlikte (tuş kaydı olabilir)");
+        }
+
+        if (Has(pe, "minidumpwritedump") && Has(pe, "openprocess", "ntopenprocess"))
+        {
+            yield return new HeuristicHit(25, "Süreç bellek dökümü API dizisi (OpenProcess + MiniDumpWriteDump; kimlik bilgisi toplama riski)");
+        }
+
+        if (isPackedOrHighEntropy && Has(pe, "isdebuggerpresent", "checkremotedebuggerpresent", "ntqueryinformationprocess"))
+        {
+            yield return new HeuristicHit(15, "Paketlenmiş/yüksek entropili ikilide hata ayıklayıcı tespit (anti-debug) API'si");
         }
     }
 

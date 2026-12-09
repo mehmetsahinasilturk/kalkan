@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO.Pipes;
 using System.Security.Principal;
 using System.Text;
@@ -51,29 +52,38 @@ internal sealed class ServiceClient(string pipeName = ServiceClient.DefaultPipeN
         }
     }
 
-    /// <summary>Boruyu bir '\n' görene kadar okur.</summary>
+    /// <summary>Boruyu bir '\n' görene kadar tamponlu olarak okur ve boyut sınırını uygular.</summary>
     internal static async Task<string?> ReadLineAsync(Stream stream, CancellationToken cancellationToken)
     {
-        var buffer = new List<byte>();
-        byte[] one = new byte[1];
-        while (true)
+        using var message = new MemoryStream();
+        byte[] chunk = ArrayPool<byte>.Shared.Rent(4096);
+        try
         {
-            int read = await stream.ReadAsync(one, cancellationToken);
-            if (read == 0)
+            while (true)
             {
-                return buffer.Count == 0 ? null : Encoding.UTF8.GetString([.. buffer]);
-            }
+                int read = await stream.ReadAsync(chunk.AsMemory(0, 4096), cancellationToken);
+                if (read == 0)
+                {
+                    return message.Length == 0 ? null : Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+                }
 
-            if (one[0] == (byte)'\n')
-            {
-                return Encoding.UTF8.GetString([.. buffer]);
-            }
+                int newlineIndex = Array.IndexOf(chunk, (byte)'\n', 0, read);
+                int toCopy = newlineIndex >= 0 ? newlineIndex : read;
+                if (message.Length + toCopy > IpcJson.MaxMessageBytes)
+                {
+                    throw new IOException("Mesaj çok büyük.");
+                }
 
-            buffer.Add(one[0]);
-            if (buffer.Count > IpcJson.MaxMessageBytes)
-            {
-                throw new IOException("Mesaj çok büyük.");
+                message.Write(chunk, 0, toCopy);
+                if (newlineIndex >= 0)
+                {
+                    return Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+                }
             }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(chunk);
         }
     }
 }

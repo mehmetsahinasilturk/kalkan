@@ -24,8 +24,13 @@ public sealed record ScanSummary(
     IReadOnlyList<FileScanResult> Threats,
     IReadOnlyList<ScanIssue> Issues,
     long TotalIssues,
-    bool WasCancelled)
+    bool WasCancelled,
+    long PartialScans = 0,
+    long FailedScans = 0)
 {
     /// <summary>En az bir tehdit bulunduysa <c>true</c>.</summary>
     public bool HasThreats => Threats.Count > 0;
+
+    /// <summary>En az bir motor hatası, kısmi tarama veya başarısız tarama varsa <c>true</c>.</summary>
+    public bool HasIncompleteCoverage => EngineErrors > 0 || PartialScans > 0 || FailedScans > 0;
 }

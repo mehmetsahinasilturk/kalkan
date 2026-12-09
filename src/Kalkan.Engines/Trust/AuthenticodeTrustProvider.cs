@@ -26,6 +26,10 @@ public sealed unsafe class AuthenticodeTrustProvider : IFileTrustProvider
 {
     private const string MicrosoftOrganization = "Microsoft Corporation";
     private const string OrganizationOid = "2.5.4.10";
+    internal const uint WtdRevokeWholeChain = 0x00000001;
+    internal const uint WtdRevocationCheckChain = 0x00000040;
+    internal const uint WtdDisableMd2AndMd4 = 0x00002000;
+    internal const uint VerificationProvFlags = WtdRevocationCheckChain | WinTrustNative.WtdCacheOnlyUrlRetrieval | WtdDisableMd2AndMd4;
 
     /// <inheritdoc/>
     public FileTrust Evaluate(string filePath)
@@ -139,11 +143,11 @@ public sealed unsafe class AuthenticodeTrustProvider : IFileTrustProvider
         {
             CbStruct = (uint)sizeof(WinTrustData),
             UiChoice = WinTrustNative.WtdUiNone,
-            RevocationChecks = WinTrustNative.WtdRevokeNone,
+            RevocationChecks = WtdRevokeWholeChain,
             UnionChoice = unionChoice,
             Union = union,
             StateAction = WinTrustNative.WtdStateActionVerify,
-            ProvFlags = WinTrustNative.WtdRevocationCheckNone | WinTrustNative.WtdCacheOnlyUrlRetrieval,
+            ProvFlags = VerificationProvFlags,
         };
         Guid action = WinTrustNative.GenericVerifyV2;
 

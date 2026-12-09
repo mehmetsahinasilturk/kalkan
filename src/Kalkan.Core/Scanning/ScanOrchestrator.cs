@@ -237,7 +237,7 @@ public sealed partial class ScanOrchestrator
         {
             cancellationToken.ThrowIfCancellationRequested();
             EngineResult result = await RunEngineAsync(engine, target, options.PerEngineTimeout, cancellationToken);
-            findings.Add(new EngineFinding(engine.Name, result));
+            findings.Add(new EngineFinding(engine.Name, result, engine.Cost));
 
             if (result.Kind == EngineResultKind.Detected && options.StopOnFirstDetection)
             {
@@ -245,7 +245,7 @@ public sealed partial class ScanOrchestrator
             }
         }
 
-        Verdict verdict = VerdictAggregator.Aggregate(findings, options.SuspiciousScoreThreshold);
+        (Verdict verdict, ScanCoverage coverage) = VerdictAggregator.Evaluate(findings, options.SuspiciousScoreThreshold);
         FileTrust? trust = null;
         string? note = null;
         if (verdict is Verdict.Malicious or Verdict.Suspicious && _trustProvider is not null && target.FilePath is not null)
@@ -257,8 +257,16 @@ public sealed partial class ScanOrchestrator
                 LogTrustAdjusted(_logger, target.DisplayPath, verdict, note);
             }
         }
+        else if (verdict == Verdict.Error)
+        {
+            note = "İçerik tarama motorları tamamlanamadığı için dosya temiz ilan edilmedi.";
+        }
+        else if (coverage == ScanCoverage.Partial)
+        {
+            note = "Kısmi tarama: en az bir motor hata verdi veya kapsam dışı kaldı.";
+        }
 
-        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings, note, trust);
+        var fileResult = new FileScanResult(target.DisplayPath, target.Length, target.Sha256, verdict, findings, note, trust, coverage);
 
         if (verdict is Verdict.Malicious or Verdict.Suspicious)
         {
@@ -304,7 +312,7 @@ public sealed partial class ScanOrchestrator
         {
             // Beklenmeyen bir hata tek dosyayla sınırlı kalır; tarama devam eder.
             LogUnexpectedFileError(_logger, path, ex);
-            return new FileScanResult(path, -1, null, Verdict.Error, [], $"Beklenmeyen hata: {ex.Message}");
+            return new FileScanResult(path, -1, null, Verdict.Error, [], $"Beklenmeyen hata: {ex.Message}", Coverage: ScanCoverage.Failed);
         }
     }
 
@@ -332,24 +340,17 @@ public sealed partial class ScanOrchestrator
         IScanCache? cache = _cache;
         long length;
         Sha256Hash hash;
-        long writeTicks = 0;
+        long writeTicks;
         await using (stream)
         {
             length = stream.Length;
-            if (cache is not null)
-            {
-                // Zaman damgası okumadan ÖNCE alınır: tarama sırasında dosya değişirse kayıtlı damga eskide kalır ve bir sonraki taramada uyuşmaz.
-                writeTicks = File.GetLastWriteTimeUtc(path).Ticks;
-                if (cache.IsKnownClean(path, length, writeTicks, out Sha256Hash cachedHash))
-                {
-                    return new FileScanResult(path, length, cachedHash, Verdict.Clean, [], "Önbellekten: değişmemiş ve önceden temiz.");
-                }
-            }
-
             if (options.MaxFileSizeBytes > 0 && length > options.MaxFileSizeBytes)
             {
                 return FileScanResult.Skipped(path, length, $"Boyut sınırını aşıyor ({length / (1024 * 1024)} MB).");
             }
+
+            // Zaman damgası okumadan ÖNCE alınır; ardından tam SHA-256 hesaplanarak timestomping / aynı boyutlu içerik değişimi engellenir.
+            writeTicks = File.GetLastWriteTimeUtc(path).Ticks;
 
             try
             {
@@ -359,14 +360,40 @@ public sealed partial class ScanOrchestrator
             {
                 return FileScanResult.Skipped(path, length, $"Dosya okunamadı: {ex.Message}");
             }
+
+            if (!options.BypassCache
+                && cache is not null
+                && cache.IsKnownClean(path, length, writeTicks, out Sha256Hash cachedHash)
+                && cachedHash == hash)
+            {
+                return new FileScanResult(path, length, cachedHash, Verdict.Clean, [], "Önbellekten: SHA-256 doğrulandı ve önceden temiz.");
+            }
         }
 
-        // Not: Dosya hash'lendikten sonra ve motorlar yeniden açmadan önce değişebilir (TOCTOU).
-        // Gerçek zamanlı korumada (5. Aşama) değişiklik olayı dosyayı zaten yeniden kuyruğa alacaktır.
         var target = new ScanTarget(path, path, length, hash, () => OpenShared(path));
         FileScanResult scanned = await ScanTargetAsync(target, options, cancellationToken);
+
+        // TOCTOU koruması: motorlar çalışırken dosya değiştirildiyse sonuç güvenilir değildir; Clean ilan edilmez ve önbelleğe alınmaz.
+        if (scanned.Verdict == Verdict.Clean && await HasFileChangedAsync(path, length, hash, cancellationToken))
+        {
+            return new FileScanResult(
+                path,
+                length,
+                hash,
+                Verdict.Error,
+                scanned.Findings,
+                "Tarama sırasında dosya değişti (TOCTOU); sonuç güvenilir değil ve önbelleğe alınmadı.",
+                scanned.Trust,
+                ScanCoverage.Failed);
+        }
+
         bool allEnginesHealthy = _activeEngines.All(e => e is not IHealthAwareEngine h || h.GetHealthSnapshot().State == EngineHealthState.Healthy);
-        if (cache is not null && allEnginesHealthy && scanned.Verdict == Verdict.Clean && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed))
+        if (!options.BypassCache
+            && cache is not null
+            && allEnginesHealthy
+            && scanned.Verdict == Verdict.Clean
+            && scanned.Coverage == ScanCoverage.Complete
+            && scanned.Findings.All(f => f.Result.Kind != EngineResultKind.Failed && f.Result.Kind != EngineResultKind.NotScanned))
         {
             cache.RecordClean(path, length, writeTicks, hash);
         }
@@ -406,6 +433,25 @@ public sealed partial class ScanOrchestrator
     /// Dosyayı, başka süreçlerin yazmasını/silmesini engellemeden açar. Tarayıcı kullanıcının
     /// çalışmasını kilitlememelidir. bufferSize: 0, kendi 1 MB'lık tamponumuz olduğu için çift tamponlamayı kapatır.
     /// </summary>
+    private async Task<bool> HasFileChangedAsync(string path, long expectedLength, Sha256Hash expectedHash, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using FileStream verifyStream = OpenShared(path);
+            if (verifyStream.Length != expectedLength)
+            {
+                return true;
+            }
+
+            Sha256Hash afterHash = await _hasher.ComputeSha256Async(verifyStream, cancellationToken);
+            return afterHash != expectedHash;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
     private static FileStream OpenShared(string path) => new(path, new FileStreamOptions
     {
         Mode = FileMode.Open,

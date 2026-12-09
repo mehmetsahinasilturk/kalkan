@@ -48,6 +48,7 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
             RestartMonitor(core);
             RestartBehaviorMonitors(core, stoppingToken);
 
+            using var scanJobs = new ScanJobManager(core);
             using var pipe = new PipeServer(
                 core,
                 maintenance.StartManualScan,
@@ -60,7 +61,8 @@ internal sealed partial class KalkanWorker(AppPaths paths, ILoggerFactory logger
                     RestartBehaviorMonitors(core, stoppingToken);
                     await Task.CompletedTask;
                 },
-                loggerFactory.CreateLogger<PipeServer>());
+                loggerFactory.CreateLogger<PipeServer>(),
+                scanJobs: scanJobs);
             pipe.Start();
             var healthMonitor = new EngineHealthMonitor(
                 () => core.HealthAwareEngines,

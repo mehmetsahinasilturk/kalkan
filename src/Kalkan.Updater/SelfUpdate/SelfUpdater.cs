@@ -1,5 +1,8 @@
+using System.Buffers;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Kalkan.Core.Hashing;
 
@@ -46,12 +49,15 @@ public sealed class SelfUpdater
     private const int MaxEntries = 10_000;
 
     private readonly SecureDownloader _downloader;
+    private readonly string? _pinnedPublicKeyPem;
 
     /// <param name="downloader">Güvenli indirici.</param>
-    public SelfUpdater(SecureDownloader downloader)
+    /// <param name="pinnedPublicKeyPem">Sabitlenmiş ECDSA-P256 açık anahtarı (PEM); verilirse manifest imzası zorunlu doğrulanır.</param>
+    public SelfUpdater(SecureDownloader downloader, string? pinnedPublicKeyPem = null)
     {
         ArgumentNullException.ThrowIfNull(downloader);
         _downloader = downloader;
+        _pinnedPublicKeyPem = string.IsNullOrWhiteSpace(pinnedPublicKeyPem) ? null : pinnedPublicKeyPem;
     }
 
     /// <summary>Çalışan Kalkan'ın sürümü.</summary>
@@ -80,11 +86,11 @@ public sealed class SelfUpdater
         ArgumentNullException.ThrowIfNull(manifestUrl);
         ArgumentNullException.ThrowIfNull(current);
         string json = await _downloader.GetStringAsync(new DownloadRequest(manifestUrl, MaxManifestBytes, DisplayName: "sürüm bildirimi"), cancellationToken);
-        SelfUpdateOffer offer = ParseManifest(json);
+        SelfUpdateOffer offer = ParseManifest(json, _pinnedPublicKeyPem);
         return offer.Version > current ? offer : null;
     }
 
-    internal static SelfUpdateOffer ParseManifest(string json)
+    internal static SelfUpdateOffer ParseManifest(string json, string? pinnedPublicKeyPem = null)
     {
         try
         {
@@ -109,12 +115,60 @@ public sealed class SelfUpdater
                 throw new UpdateException("Sürüm bildirimi: paket boyutu geçersiz.");
             }
 
+            if (!string.IsNullOrWhiteSpace(pinnedPublicKeyPem))
+            {
+                string? signatureBase64 = root.TryGetProperty("signature", out JsonElement sigElem) ? sigElem.GetString() : null;
+                VerifyManifestSignature(pinnedPublicKeyPem, signatureBase64, version, url, hash, size);
+            }
+
             string? notes = root.TryGetProperty("notes", out JsonElement n) ? n.GetString() : null;
             return new SelfUpdateOffer(version, url, hash, size, notes);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or UriFormatException or FormatException)
         {
             throw new UpdateException("Sürüm bildirimi okunamadı: biçim geçersiz.", ex);
+        }
+    }
+
+    internal static byte[] BuildManifestSigningPayload(Version version, Uri packageUrl, Sha256Hash sha256, long size)
+        => Encoding.UTF8.GetBytes($"{version}|{packageUrl.AbsoluteUri}|{sha256}|{size}");
+
+    private static void VerifyManifestSignature(
+        string publicKeyPem,
+        string? signatureBase64,
+        Version version,
+        Uri packageUrl,
+        Sha256Hash sha256,
+        long size)
+    {
+        if (string.IsNullOrWhiteSpace(signatureBase64))
+        {
+            throw new UpdateException("Sürüm bildirimi: zorunlu dijital imza eksik.");
+        }
+
+        byte[] signatureBytes;
+        try
+        {
+            signatureBytes = Convert.FromBase64String(signatureBase64);
+        }
+        catch (FormatException ex)
+        {
+            throw new UpdateException("Sürüm bildirimi: dijital imza Base64 biçiminde değil.", ex);
+        }
+
+        byte[] payload = BuildManifestSigningPayload(version, packageUrl, sha256, size);
+        try
+        {
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportFromPem(publicKeyPem);
+            if (!ecdsa.VerifyData(payload, signatureBytes, HashAlgorithmName.SHA256))
+            {
+                throw new UpdateException("Sürüm bildirimi: dijital imza doğrulanamadı.");
+            }
+        }
+        catch (CryptographicException ex)
+        {
+            throw new UpdateException($"Sürüm bildirimi: imza anahtarı geçersiz ({ex.Message}).", ex);
         }
     }
 
@@ -154,9 +208,10 @@ public sealed class SelfUpdater
         return new StagedUpdate(offer.Version, target, Path.Combine(target, InstallScriptName));
     }
 
-    private static void Extract(string zipPath, string target)
+    internal static void Extract(string zipPath, string target, long maxExtractedBytes = MaxExtractedBytes)
     {
         string root = Path.GetFullPath(target) + Path.DirectorySeparatorChar;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(81_920);
         try
         {
             using ZipArchive archive = ZipFile.OpenRead(zipPath);
@@ -165,15 +220,9 @@ public sealed class SelfUpdater
                 throw new UpdateException("Paket çok fazla dosya içeriyor.");
             }
 
-            long total = 0;
+            long totalWritten = 0;
             foreach (ZipArchiveEntry entry in archive.Entries)
             {
-                total += entry.Length;
-                if (total > MaxExtractedBytes)
-                {
-                    throw new UpdateException("Paket açılınca çok büyük.");
-                }
-
                 string destination = Path.GetFullPath(Path.Combine(target, entry.FullName));
                 if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                 {
@@ -187,7 +236,19 @@ public sealed class SelfUpdater
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                entry.ExtractToFile(destination, overwrite: false);
+                using Stream entryStream = entry.Open();
+                using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                int read;
+                while ((read = entryStream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    totalWritten += read;
+                    if (totalWritten > maxExtractedBytes)
+                    {
+                        throw new UpdateException("Paket açılınca çok büyük.");
+                    }
+
+                    output.Write(buffer, 0, read);
+                }
             }
         }
         catch (InvalidDataException ex)
@@ -197,6 +258,10 @@ public sealed class SelfUpdater
         catch (IOException ex)
         {
             throw new UpdateException($"Paket açılamadı: {ex.Message}", ex);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 

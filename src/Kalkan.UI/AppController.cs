@@ -37,7 +37,7 @@ internal sealed class AppController : IDisposable
         AppPaths userPaths = AppPaths.FromEnvironment();
         var quarantine = new VaultQuarantineService(dataPaths);
         var main = new MainViewModel(_gateway, isAdmin, () => RelaunchElevated(executablePath));
-        var scan = new ScanViewModel(new InProcessScanRunner(userPaths), quarantine);
+        var scan = new ScanViewModel(new ServiceScanRunner(_gateway, new InProcessScanRunner(dataPaths)), quarantine);
         var quarantineModel = new QuarantineViewModel(quarantine, ConfirmDestructive);
         var settings = new SettingsViewModel(_gateway, new RegistryIntegration(), executablePath, dataPaths.AbuseChKeyPath, isAdmin);
         var web = new WebProtectionViewModel(new LocalWebProtectionService(dataPaths));

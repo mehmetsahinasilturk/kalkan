@@ -19,6 +19,7 @@ internal sealed class AppPaths
         Root = Path.GetFullPath(root);
         DatabasePath = Path.Combine(Root, Storage.KalkanDatabase.DefaultFileName);
         QuarantineDirectory = Path.Combine(Root, "quarantine");
+        RollbackVaultDirectory = Path.Combine(Root, "rollback");
         YaraRulesDirectory = Path.Combine(Root, "rules", "yara");
         ManagedYaraDirectory = Path.Combine(Root, "rules", "yara-forge");
         ClamAvDatabaseDirectory = Path.Combine(Root, "clamav", "db");
@@ -37,6 +38,9 @@ internal sealed class AppPaths
 
     /// <summary>Şifreli karantina kasası.</summary>
     public string QuarantineDirectory { get; }
+
+    /// <summary>Fidye kalkanı sürüm kasası (ACL korumalı).</summary>
+    public string RollbackVaultDirectory { get; }
 
     /// <summary>Kullanıcının kendi YARA kuralları (<c>*.yar</c>, <c>*.yara</c>). Güncelleyici bu klasöre dokunmaz.</summary>
     public string YaraRulesDirectory { get; }

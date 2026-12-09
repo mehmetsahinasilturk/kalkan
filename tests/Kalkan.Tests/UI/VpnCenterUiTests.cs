@@ -114,7 +114,10 @@ public sealed class VpnCenterUiTests : IDisposable
     public async Task Local_vpn_service_persists_profiles_and_imports_conf_files()
     {
         var paths = new AppPaths(Path.Combine(_temp.Path, "home"));
-        var service = new LocalVpnCenterService(paths);
+        var service = new LocalVpnCenterService(
+            paths,
+            findWireGuardExe: () => @"C:\Fake\wireguard.exe",
+            runCli: (_, _, _) => Task.CompletedTask);
 
         string confPath = Path.Combine(_temp.Path, "ozel-sunucu.conf");
         await File.WriteAllTextAsync(

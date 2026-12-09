@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Kalkan.Runtime;
 
@@ -53,13 +55,27 @@ internal interface IVpnCenterService
 /// <summary>
 /// Cloudflare WARP (<c>warp-cli.exe</c>) tek tık kontrolü ve yerel WireGuard profil yöneticisi.
 /// </summary>
-internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
+internal sealed class LocalVpnCenterService : IVpnCenterService
 {
+    private const string EncryptedPrefix = "KALKANWG1:";
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly AppPaths _paths;
+    private readonly Func<string?> _findWireGuardExe;
+    private readonly Func<string, string[], CancellationToken, Task> _runCli;
     private readonly Lock _gate = new();
     private string? _activeProfileId;
 
-    private string VpnRoot => Path.Combine(paths.Root, "vpn");
+    public LocalVpnCenterService(
+        AppPaths paths,
+        Func<string?>? findWireGuardExe = null,
+        Func<string, string[], CancellationToken, Task>? runCli = null)
+    {
+        _paths = paths ?? throw new ArgumentNullException(nameof(paths));
+        _findWireGuardExe = findWireGuardExe ?? FindWireGuardExe;
+        _runCli = runCli ?? RunCliAsync;
+    }
+
+    private string VpnRoot => Path.Combine(_paths.Root, "vpn");
 
     private string ProfilesPath => Path.Combine(VpnRoot, "wireguard-profiles.json");
 
@@ -227,20 +243,24 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
         WireGuardProfileItem profile = GetProfiles().FirstOrDefault(p => string.Equals(p.Id, cleanId, StringComparison.OrdinalIgnoreCase))
             ?? throw new KeyNotFoundException("WireGuard profili bulunamadı.");
 
-        string? wgExe = FindWireGuardExe();
-        if (wgExe is not null)
+        string? wgExe = _findWireGuardExe();
+        if (wgExe is null)
         {
-            Directory.CreateDirectory(VpnRoot);
-            string confPath = Path.Combine(VpnRoot, $"{profile.Id}.conf");
-            await File.WriteAllTextAsync(confPath, profile.ConfigContent, cancellationToken);
-            try
-            {
-                await RunCliAsync(wgExe, ["/installtunnelservice", confPath], cancellationToken);
-            }
-            catch (InvalidOperationException)
-            {
-                // Hizmet zaten kuruluysa veya yükseltme gerekirse profil durumunu günceller.
-            }
+            return $"WireGuard istemcisi (wireguard.exe) kurulu değil; tünel başlatılamadı: {profile.Name}";
+        }
+
+        WindowsActiveRansomwareService.EnsureHardenedRollbackDirectory(VpnRoot);
+        string confPath = Path.Combine(VpnRoot, $"{profile.Id}.conf");
+        await File.WriteAllTextAsync(confPath, profile.ConfigContent, cancellationToken);
+
+        try
+        {
+            await _runCli(wgExe, ["/installtunnelservice", confPath], cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            TryDeleteConf(confPath);
+            return $"WireGuard tüneli başlatılamadı ({profile.Name}): {ex.Message}";
         }
 
         lock (_gate)
@@ -248,9 +268,7 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
             _activeProfileId = cleanId;
         }
 
-        return wgExe is not null
-            ? $"WireGuard tüneli etkinleştirildi: {profile.Name}"
-            : $"WireGuard profili seçildi ve hazırlandı: {profile.Name} (Sistemde WireGuard kuruluysa tünel servisi başlatılır).";
+        return $"WireGuard tüneli etkinleştirildi: {profile.Name}";
     }
 
     public async Task<string> DisconnectWireGuardAsync(string id, CancellationToken cancellationToken)
@@ -260,17 +278,19 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
             ? null
             : GetProfiles().FirstOrDefault(p => string.Equals(p.Id, cleanId, StringComparison.OrdinalIgnoreCase));
 
-        string? wgExe = FindWireGuardExe();
+        string? wgExe = _findWireGuardExe();
         if (wgExe is not null && profile is not null)
         {
             try
             {
-                await RunCliAsync(wgExe, ["/uninstalltunnelservice", profile.Id], cancellationToken);
+                await _runCli(wgExe, ["/uninstalltunnelservice", profile.Id], cancellationToken);
             }
             catch (InvalidOperationException)
             {
                 // Tünel servisi çalışmıyorsa sorun değil.
             }
+
+            TryDeleteConf(Path.Combine(VpnRoot, $"{profile.Id}.conf"));
         }
 
         lock (_gate)
@@ -284,6 +304,21 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
         return profile is not null
             ? $"WireGuard tüneli kapatıldı: {profile.Name}"
             : "WireGuard tüneli kapatıldı.";
+    }
+
+    private static void TryDeleteConf(string confPath)
+    {
+        try
+        {
+            if (File.Exists(confPath))
+            {
+                File.Delete(confPath);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Geçici yapılandırma silinemezse yok sayılır.
+        }
     }
 
     internal static string ExtractField(string configText, string key)
@@ -363,9 +398,23 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
 
         try
         {
-            return JsonSerializer.Deserialize<List<WireGuardProfileItem>>(File.ReadAllText(ProfilesPath), JsonOptions) ?? [];
+            string raw = File.ReadAllText(ProfilesPath, Encoding.UTF8);
+            string json = raw;
+            if (raw.StartsWith(EncryptedPrefix, StringComparison.Ordinal))
+            {
+                if (!OperatingSystem.IsWindows())
+                {
+                    return [];
+                }
+
+                byte[] cipher = Convert.FromBase64String(raw[EncryptedPrefix.Length..]);
+                byte[] plain = ProtectedData.Unprotect(cipher, null, DataProtectionScope.CurrentUser);
+                json = Encoding.UTF8.GetString(plain);
+            }
+
+            return JsonSerializer.Deserialize<List<WireGuardProfileItem>>(json, JsonOptions) ?? [];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or CryptographicException or FormatException)
         {
             return [];
         }
@@ -373,9 +422,17 @@ internal sealed class LocalVpnCenterService(AppPaths paths) : IVpnCenterService
 
     private void SaveProfilesLocked(List<WireGuardProfileItem> items)
     {
-        Directory.CreateDirectory(VpnRoot);
+        WindowsActiveRansomwareService.EnsureHardenedRollbackDirectory(VpnRoot);
+        string json = JsonSerializer.Serialize(items, JsonOptions);
+        string payload = json;
+        if (OperatingSystem.IsWindows())
+        {
+            byte[] cipher = ProtectedData.Protect(Encoding.UTF8.GetBytes(json), null, DataProtectionScope.CurrentUser);
+            payload = EncryptedPrefix + Convert.ToBase64String(cipher);
+        }
+
         string temp = ProfilesPath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(items, JsonOptions));
+        File.WriteAllText(temp, payload, Encoding.UTF8);
         File.Move(temp, ProfilesPath, overwrite: true);
     }
 }

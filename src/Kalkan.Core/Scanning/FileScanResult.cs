@@ -20,7 +20,8 @@ public sealed record FileScanResult(
     Verdict Verdict,
     IReadOnlyList<EngineFinding> Findings,
     string? Note = null,
-    FileTrust? Trust = null)
+    FileTrust? Trust = null,
+    ScanCoverage Coverage = ScanCoverage.Complete)
 {
     /// <summary>Kesin tespit bildiren ilk motorun bulgusu; yoksa <c>null</c>.</summary>
     public EngineFinding? PrimaryDetection
@@ -41,5 +42,5 @@ public sealed record FileScanResult(
 
     /// <summary>Atlanmış bir dosya için sonuç oluşturur.</summary>
     public static FileScanResult Skipped(string path, long length, string reason)
-        => new(path, length, null, Verdict.Skipped, [], reason);
+        => new(path, length, null, Verdict.Skipped, [], reason, Coverage: ScanCoverage.Failed);
 }

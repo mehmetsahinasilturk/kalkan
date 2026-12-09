@@ -39,6 +39,9 @@ public sealed class ScanOptions
     /// <summary>Özette ayrıntısıyla tutulacak en fazla sorun kaydı (bellek koruması). Sayaçlar her zaman tamdır.</summary>
     public int MaxRecordedIssues { get; init; } = 1000;
 
+    /// <summary><c>true</c> ise "bilinen temiz" tarama önbelleği atlanır ve dosya tüm motorlarla yeniden taranır.</summary>
+    public bool BypassCache { get; init; }
+
     /// <summary>Ayarların tutarlılığını doğrular.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Geçersiz bir değer varsa.</exception>
     public void Validate()

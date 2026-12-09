@@ -97,9 +97,56 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
     {
         StartedAt = _time.GetUtcNow();
         Directory.CreateDirectory(_paths.Root);
+        EnsureProtectedDirectory(_paths.RollbackVaultDirectory);
         _database = KalkanDatabase.Open(_paths.DatabasePath);
         _vault = new QuarantineVault(_paths.QuarantineDirectory, _database);
         _engines = await BuildEnginesAsync(cancellationToken);
+    }
+
+    internal static void EnsureProtectedDirectory(string directoryPath)
+    {
+        Directory.CreateDirectory(directoryPath);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var dirInfo = new DirectoryInfo(directoryPath);
+            System.Security.AccessControl.DirectorySecurity security = dirInfo.GetAccessControl();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            var systemSid = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null);
+            var adminsSid = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null);
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                systemSid,
+                System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None,
+                System.Security.AccessControl.AccessControlType.Allow));
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                adminsSid,
+                System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None,
+                System.Security.AccessControl.AccessControlType.Allow));
+            System.Security.Principal.SecurityIdentifier? currentUser = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            if (currentUser is not null && currentUser != systemSid)
+            {
+                security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                    currentUser,
+                    System.Security.AccessControl.FileSystemRights.FullControl,
+                    System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                    System.Security.AccessControl.PropagationFlags.None,
+                    System.Security.AccessControl.AccessControlType.Allow));
+            }
+
+            dirInfo.SetAccessControl(security);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException or System.Security.Principal.IdentityNotMappedException)
+        {
+            // Sınırlı test ortamlarında ACL yazılamazsa dizin yine de oluşturulmuş olur.
+        }
     }
 
     /// <summary>Güncellemeden sonra kural/imzaları yeniden yükler. Eski motorlar uçuştaki taramalar bitince atılır.</summary>
@@ -266,6 +313,39 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         return summary is not null;
     }
 
+    /// <summary>
+    /// İsteğe bağlı (UI/IPC) taramayı servisin güncel motorlarıyla çalıştırır; otomatik karantina uygulamaz.
+    /// Başka bir tarama sürüyorsa <c>null</c> döner.
+    /// </summary>
+    public async Task<ScanSummary?> RunOnDemandScanAsync(
+        IReadOnlyList<string> roots,
+        IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        EngineBundle? engines = _engines;
+        if (engines is null || !await _scanGate.WaitAsync(0, cancellationToken))
+        {
+            return null;
+        }
+
+        try
+        {
+            LogScanStarted(_logger, "ipc-job", roots.Count);
+            var options = Settings.Performance.ScanThreads > 0
+                ? new ScanOptions { Exclusions = BuildExclusions(), MaxDegreeOfParallelism = Settings.Performance.ScanThreads }
+                : new ScanOptions { Exclusions = BuildExclusions() };
+            ScanSummary summary = await engines.Orchestrator.ScanPathsAsync(roots, options, progress, cancellationToken);
+            engines.Cache?.Flush();
+            Interlocked.Add(ref _filesScanned, summary.FilesScanned);
+            Interlocked.Add(ref _threats, summary.Threats.Count);
+            return summary;
+        }
+        finally
+        {
+            _scanGate.Release();
+        }
+    }
+
     /// <summary>Verilen yolları tarar (zamanlanmış veya elle). Aynı anda yalnızca bir tarama çalışır.</summary>
     /// <returns>Tarama özeti; başka bir tarama sürüyorsa <c>null</c>.</returns>
     public async Task<ScanSummary?> RunScanAsync(IReadOnlyList<string> roots, string trigger, CancellationToken cancellationToken)
@@ -421,6 +501,13 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
         if (snapshot.State == EngineHealthState.Healthy)
         {
             string version = snapshot.EngineVersion ?? "?";
+            if (Settings.Performance.UseScanCache && _database is not null && _engines is { } bundle)
+            {
+                var refreshedCache = new SqliteScanCache(_database, ScanCacheStamp.Compute(_paths, bundle.Descriptions, _database), _time);
+                refreshedCache.Purge();
+                bundle.Orchestrator.UseCache(refreshedCache);
+            }
+
             Events.Add(new ProtectionEvent(_time.GetUtcNow(), "engine", Detail: $"{snapshot.EngineName} motoru yeniden bağlandı ({version})."));
             LogEngineRecovered(_logger, snapshot.EngineName, version);
         }

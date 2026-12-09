@@ -65,5 +65,5 @@ public sealed record EngineResult(
         => new(EngineResultKind.NotScanned, Message: reason);
 }
 
-/// <summary>Bir motor adı ile o motorun sonucunu eşleştirir.</summary>
-public sealed record EngineFinding(string EngineName, EngineResult Result);
+/// <summary>Bir motor adı ile o motorun sonucunu ve maliyet sınıfını eşleştirir.</summary>
+public sealed record EngineFinding(string EngineName, EngineResult Result, EngineCost Cost = EngineCost.Expensive);

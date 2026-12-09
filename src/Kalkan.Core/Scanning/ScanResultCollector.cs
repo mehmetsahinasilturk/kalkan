@@ -24,6 +24,8 @@ internal sealed class ScanResultCollector
     private long _engineErrors;
     private long _threatCount;
     private long _totalIssues;
+    private long _partialScans;
+    private long _failedScans;
 
     public ScanResultCollector(int maxIssues) => _maxIssues = maxIssues;
 
@@ -45,10 +47,16 @@ internal sealed class ScanResultCollector
                 break;
 
             case Verdict.Error:
+                Interlocked.Increment(ref _failedScans);
                 AddIssue(result.Path, result.Note ?? "Tüm motorlar hata verdi.");
                 break;
 
             case Verdict.Clean:
+                if (result.Coverage == ScanCoverage.Partial)
+                {
+                    Interlocked.Increment(ref _partialScans);
+                }
+
                 break;
         }
 
@@ -96,7 +104,9 @@ internal sealed class ScanResultCollector
         [.. _threats.OrderBy(t => t.Path, StringComparer.OrdinalIgnoreCase)],
         [.. _issues],
         Interlocked.Read(ref _totalIssues),
-        wasCancelled);
+        wasCancelled,
+        Interlocked.Read(ref _partialScans),
+        Interlocked.Read(ref _failedScans));
 
     private void AddIssue(string path, string message)
     {

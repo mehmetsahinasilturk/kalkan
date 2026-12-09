@@ -50,11 +50,13 @@ internal sealed partial class RealtimeMonitor : IDisposable
         _options = options;
         _time = time ?? TimeProvider.System;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-        _queue = Channel.CreateBounded<string>(new BoundedChannelOptions(options.QueueCapacity)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = false,
-        });
+        _queue = Channel.CreateBounded<string>(
+            new BoundedChannelOptions(options.QueueCapacity)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = false,
+            },
+            OnItemDropped);
     }
 
     /// <summary>Atılan (kuyruk dolu / sistem tampon taşması) olay sayısı.</summary>
@@ -65,6 +67,9 @@ internal sealed partial class RealtimeMonitor : IDisposable
 
     /// <summary>Henüz işlenmemiş benzersiz dosya sayısı (testler için).</summary>
     public int PendingCount => _pending.Count;
+
+    /// <summary>Kuyruğun yapılandırılmış üst kapasitesi.</summary>
+    public int QueueCapacity => _options.QueueCapacity;
 
     /// <summary>İzlemeyi başlatır.</summary>
     public void Start()
@@ -115,12 +120,23 @@ internal sealed partial class RealtimeMonitor : IDisposable
         }
 
         long now = _time.GetTimestamp();
-        bool isNew = !_pending.ContainsKey(path);
-        _pending[path] = now;
-        if (isNew && !_queue.Writer.TryWrite(path))
+        if (!_pending.TryAdd(path, now))
         {
+            _pending[path] = now;
+            return;
+        }
+
+        if (!_queue.Writer.TryWrite(path))
+        {
+            _pending.TryRemove(path, out _);
             Interlocked.Increment(ref _dropped);
         }
+    }
+
+    private void OnItemDropped(string droppedPath)
+    {
+        _pending.TryRemove(droppedPath, out _);
+        Interlocked.Increment(ref _dropped);
     }
 
     private void OnWatcherError(object sender, ErrorEventArgs e)
