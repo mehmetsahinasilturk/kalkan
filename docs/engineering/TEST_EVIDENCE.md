@@ -57,3 +57,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 8,09 sn).
 - **Debug Testleri (Allowlist + FAZ 10):** `385/385` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase10-20261209-112050\debug-phase10.trx`.
 - **Release Testleri (Allowlist + FAZ 10):** `385/385` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase10-20261209-112050\release-phase10.trx`.
+## FAZ 11 — Process Intelligence & Ransomware Shield (2026-12-09 11:29:02 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 12,47 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 12,89 sn).
+- **Debug Testleri (Allowlist + FAZ 11):** `389/389` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase11-20261209-112902\debug-phase11.trx`.
+- **Release Testleri (Allowlist + FAZ 11):** `389/389` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase11-20261209-112902\release-phase11.trx`.

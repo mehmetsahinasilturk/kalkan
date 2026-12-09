@@ -44,3 +44,7 @@
 - `PeAnalyzer` içine `OverlayEntropy` (ilk 1 MB) ve `HasTlsDirectory` eklendi.
 - `HeuristicEngine` imzasız yüksek entropili overlay, TLS+packer, anti-debug+packer ve `OpenProcess` + `MiniDumpWriteDump` kurallarıyla genişletildi.
 - `tests\Kalkan.Tests\Engines\HeuristicPeAnalysisTests.cs` (6 test) eklendi; `SECURITY_REGISTER.md` `P1-7` kapatıldı.
+## FAZ 11 (2026-12-09) — COMPLETE
+- `AppPaths.RollbackVaultDirectory` ve `ProtectionCore.EnsureProtectedDirectory` ile Sürüm Kasası NTFS ACL korumasına alındı.
+- `WindowsActiveRansomwareService` içine `NtQueryInformationProcess` ebeveyn süreç istihbaratı, `ReparsePoint` engeli ve atomik geri sarma eklendi.
+- `tests\Kalkan.Tests\Service\RansomwareShieldHardeningTests.cs` (4 test) eklendi; `P1-8` kapatıldı.

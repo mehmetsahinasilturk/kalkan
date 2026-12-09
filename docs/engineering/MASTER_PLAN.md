@@ -19,7 +19,7 @@
 | FAZ 8 | Secure Updater & Threat Intelligence | FAZ 1 | P1 | COMPLETE |
 | FAZ 9 | Authenticode & Trust Engine | FAZ 2 | P1 | COMPLETE |
 | FAZ 10 | Heuristic PE Analysis | FAZ 9 | P2 | COMPLETE |
-| FAZ 11 | Process Intelligence & Ransomware Shield | FAZ 3, 6 | P1 | NOT_STARTED |
+| FAZ 11 | Process Intelligence & Ransomware Shield | FAZ 3, 6 | P1 | COMPLETE |
 | FAZ 12 | Script, Document & Archive Analysis | FAZ 2, 10 | P2 | NOT_STARTED |
 | FAZ 13 | USB Protection | FAZ 4 | P2 | NOT_STARTED |
 | FAZ 14 | Network, Web & Firewall Protection | FAZ 3 | P2 | NOT_STARTED |

@@ -97,9 +97,56 @@ internal sealed partial class ProtectionCore : IFileProtector, IDisposable
     {
         StartedAt = _time.GetUtcNow();
         Directory.CreateDirectory(_paths.Root);
+        EnsureProtectedDirectory(_paths.RollbackVaultDirectory);
         _database = KalkanDatabase.Open(_paths.DatabasePath);
         _vault = new QuarantineVault(_paths.QuarantineDirectory, _database);
         _engines = await BuildEnginesAsync(cancellationToken);
+    }
+
+    internal static void EnsureProtectedDirectory(string directoryPath)
+    {
+        Directory.CreateDirectory(directoryPath);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var dirInfo = new DirectoryInfo(directoryPath);
+            System.Security.AccessControl.DirectorySecurity security = dirInfo.GetAccessControl();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            var systemSid = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.LocalSystemSid, null);
+            var adminsSid = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinAdministratorsSid, null);
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                systemSid,
+                System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None,
+                System.Security.AccessControl.AccessControlType.Allow));
+            security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                adminsSid,
+                System.Security.AccessControl.FileSystemRights.FullControl,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None,
+                System.Security.AccessControl.AccessControlType.Allow));
+            System.Security.Principal.SecurityIdentifier? currentUser = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            if (currentUser is not null && currentUser != systemSid)
+            {
+                security.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                    currentUser,
+                    System.Security.AccessControl.FileSystemRights.FullControl,
+                    System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                    System.Security.AccessControl.PropagationFlags.None,
+                    System.Security.AccessControl.AccessControlType.Allow));
+            }
+
+            dirInfo.SetAccessControl(security);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException or System.Security.Principal.IdentityNotMappedException)
+        {
+            // Sınırlı test ortamlarında ACL yazılamazsa dizin yine de oluşturulmuş olur.
+        }
     }
 
     /// <summary>Güncellemeden sonra kural/imzaları yeniden yükler. Eski motorlar uçuştaki taramalar bitince atılır.</summary>

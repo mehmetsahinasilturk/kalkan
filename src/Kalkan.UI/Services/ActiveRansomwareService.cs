@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Kalkan.Runtime;
@@ -127,7 +129,7 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
 
     public bool AutoSuspendEnabled { get; set; } = true;
 
-    private string RollbackRoot => Path.Combine(paths.Root, "rollback");
+    private string RollbackRoot => paths.RollbackVaultDirectory;
 
     private string RollbackBlobsDir => Path.Combine(RollbackRoot, "blobs");
 
@@ -265,7 +267,22 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
             Directory.CreateDirectory(parent);
         }
 
-        await File.WriteAllBytesAsync(entry.OriginalPath, data, cancellationToken);
+        if (File.Exists(entry.OriginalPath) && File.GetAttributes(entry.OriginalPath).HasFlag(FileAttributes.ReparsePoint))
+        {
+            throw new InvalidOperationException("Sembolik bağlantı hedefine geri sarma güvenlik nedeniyle engellendi.");
+        }
+
+        string tempRestore = $"{entry.OriginalPath}.kalkan-rb-{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(tempRestore, data, cancellationToken);
+            File.Move(tempRestore, entry.OriginalPath, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteFile(tempRestore);
+        }
+
         return entry.OriginalPath;
     }
 
@@ -472,6 +489,11 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
                 statusText = suspended ? "Askıya Alındı" : "Askıya Alınamadı";
             }
 
+            (int parentPid, string? parentName) = GetParentProcessInfo(pid);
+            string lineage = parentPid > 0
+                ? $" | Ebeveyn: {parentName ?? "bilinmeyen"} (PID {parentPid})"
+                : string.Empty;
+
             var incident = new RansomwareIncidentItem(
                 Guid.NewGuid().ToString("N")[..10],
                 DateTimeOffset.UtcNow,
@@ -479,14 +501,15 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
                 name,
                 exePath,
                 statusText,
-                $"{Path.GetFileName(path)} ({reason})");
+                $"{Path.GetFileName(path)} ({reason}){lineage}");
             IncidentDetected?.Invoke(incident);
         }
     }
 
     private int TakeSnapshotCore(IReadOnlyList<string> directories, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(RollbackBlobsDir);
+        EnsureHardenedRollbackDirectory(RollbackRoot);
+        EnsureHardenedRollbackDirectory(RollbackBlobsDir);
         List<RollbackEntryItem> index = LoadRollbackIndex();
         var byPath = index.ToDictionary(e => e.OriginalPath, StringComparer.OrdinalIgnoreCase);
         int savedCount = 0;
@@ -509,7 +532,7 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
                 try
                 {
                     var fi = new FileInfo(file);
-                    if (!fi.Exists || fi.Length == 0 || fi.Length > MaxSnapshotFileBytes)
+                    if (!fi.Exists || fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || fi.Length == 0 || fi.Length > MaxSnapshotFileBytes)
                     {
                         continue;
                     }
@@ -595,6 +618,18 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
 
             foreach (string sub in subDirs)
             {
+                try
+                {
+                    if (File.GetAttributes(sub).HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        continue;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
+
                 string seg = Path.GetFileName(sub);
                 if (!IgnoredDirectories.Contains(seg))
                 {
@@ -672,10 +707,101 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
 
     private void SaveRollbackIndex(List<RollbackEntryItem> entries)
     {
-        Directory.CreateDirectory(RollbackRoot);
+        EnsureHardenedRollbackDirectory(RollbackRoot);
         string temp = RollbackIndexPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(entries, JsonOptions));
         File.Move(temp, RollbackIndexPath, overwrite: true);
+    }
+
+    internal static void EnsureHardenedRollbackDirectory(string directoryPath)
+    {
+        Directory.CreateDirectory(directoryPath);
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var dirInfo = new DirectoryInfo(directoryPath);
+            DirectorySecurity security = dirInfo.GetAccessControl();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var adminsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            security.AddAccessRule(new FileSystemAccessRule(
+                systemSid,
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            security.AddAccessRule(new FileSystemAccessRule(
+                adminsSid,
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            SecurityIdentifier? currentUser = WindowsIdentity.GetCurrent().User;
+            if (currentUser is not null && currentUser != systemSid)
+            {
+                security.AddAccessRule(new FileSystemAccessRule(
+                    currentUser,
+                    FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+            }
+
+            dirInfo.SetAccessControl(security);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException or IdentityNotMappedException)
+        {
+            // Sınırlı ortamlarda ACL yazılamazsa klasör yine oluşturulmuş kalır.
+        }
+    }
+
+    internal static (int ParentPid, string? ParentName) GetParentProcessInfo(int processId)
+    {
+        if (!OperatingSystem.IsWindows() || processId <= 4)
+        {
+            return (0, null);
+        }
+
+        const uint ProcessQueryLimitedInformation = 0x1000;
+        nint handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle == nint.Zero)
+        {
+            return (0, null);
+        }
+
+        try
+        {
+            var pbi = new ProcessBasicInformation();
+            int status = NtQueryInformationProcess(handle, 0, ref pbi, Marshal.SizeOf<ProcessBasicInformation>(), out _);
+            if (status != 0)
+            {
+                return (0, null);
+            }
+
+            int parentPid = unchecked((int)pbi.InheritedFromUniqueProcessId.ToInt64());
+            if (parentPid <= 4)
+            {
+                return (parentPid, parentPid == 4 ? "System" : null);
+            }
+
+            try
+            {
+                using Process parent = Process.GetProcessById(parentPid);
+                return (parentPid, parent.ProcessName);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+            {
+                return (parentPid, null);
+            }
+        }
+        finally
+        {
+            _ = CloseHandle(handle);
+        }
     }
 
     private List<string> LoadCanaryList()
@@ -697,7 +823,7 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
 
     private void SaveCanaryList(List<string> list)
     {
-        Directory.CreateDirectory(RollbackRoot);
+        EnsureHardenedRollbackDirectory(RollbackRoot);
         string temp = CanaryStatePath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(list, JsonOptions));
         File.Move(temp, CanaryStatePath, overwrite: true);
@@ -840,6 +966,26 @@ internal sealed class WindowsActiveRansomwareService(AppPaths paths) : IActiveRa
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("ntdll.dll")]
     private static extern int NtResumeProcess(nint processHandle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessBasicInformation
+    {
+        public nint Reserved1;
+        public nint PebBaseAddress;
+        public nint Reserved2_0;
+        public nint Reserved2_1;
+        public nint UniqueProcessId;
+        public nint InheritedFromUniqueProcessId;
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(
+        nint processHandle,
+        int processInformationClass,
+        ref ProcessBasicInformation processInformation,
+        int processInformationLength,
+        out int returnLength);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
