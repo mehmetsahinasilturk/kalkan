@@ -52,3 +52,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 5,77 sn).
 - **Debug Testleri (Allowlist + FAZ 9):** `379/379` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase9-20261209-111434\debug-phase9.trx`.
 - **Release Testleri (Allowlist + FAZ 9):** `379/379` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase9-20261209-111434\release-phase9.trx`.
+## FAZ 10 — Heuristic PE Analysis (2026-12-09 11:20:50 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 10,78 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 8,09 sn).
+- **Debug Testleri (Allowlist + FAZ 10):** `385/385` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase10-20261209-112050\debug-phase10.trx`.
+- **Release Testleri (Allowlist + FAZ 10):** `385/385` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase10-20261209-112050\release-phase10.trx`.

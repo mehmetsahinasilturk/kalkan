@@ -16,4 +16,5 @@
 | FAZ 7 — Quarantine v2 & Data Recovery | COMPLETE | PASS | PASS | PASS | P1-5 kapatıldı; Debug/Release 367/367 (`phase7-20261209-110222`) |
 | FAZ 8 — Secure Updater & Threat Intel | COMPLETE | PASS | PASS | PASS | P1-6 kapatıldı; Debug/Release 373/373 (`phase8-20261209-110736`) |
 | FAZ 9 — Authenticode & Trust Engine | COMPLETE | PASS | PASS | PASS | P1-7 kapatıldı; Debug/Release 379/379 (`phase9-20261209-111434`) |
-| FAZ 10–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 10 — Heuristic PE Analysis | COMPLETE | PASS | PASS | PASS | PE overlay/TLS/anti-debug/MiniDumpWriteDump kuralları eklendi; Debug/Release 385/385 (`phase10-20261209-112050`) |
+| FAZ 11–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |

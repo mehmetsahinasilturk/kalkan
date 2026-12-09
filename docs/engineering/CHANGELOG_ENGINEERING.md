@@ -40,3 +40,7 @@
 ## FAZ 9 (2026-12-09) — COMPLETE
 - `AuthenticodeTrustProvider` yerel önbellekli iptal denetimi (`WTD_REVOKE_WHOLECHAIN` + `WTD_REVOCATION_CHECK_CHAIN` + `WTD_CACHE_ONLY_URL_RETRIEVAL`) ve `MD2`/`MD4` reddi ile sertleştirildi.
 - `tests\Kalkan.Tests\Engines\AuthenticodeTrustHardeningTests.cs` (6 test vakası) eklendi.
+## FAZ 10 (2026-12-09) — COMPLETE
+- `PeAnalyzer` içine `OverlayEntropy` (ilk 1 MB) ve `HasTlsDirectory` eklendi.
+- `HeuristicEngine` imzasız yüksek entropili overlay, TLS+packer, anti-debug+packer ve `OpenProcess` + `MiniDumpWriteDump` kurallarıyla genişletildi.
+- `tests\Kalkan.Tests\Engines\HeuristicPeAnalysisTests.cs` (6 test) eklendi; `SECURITY_REGISTER.md` `P1-7` kapatıldı.

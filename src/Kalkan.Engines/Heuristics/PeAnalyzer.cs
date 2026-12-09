@@ -30,6 +30,8 @@ public sealed record PeSection(string Name, SectionCharacteristics Characteristi
 /// <param name="TimeDateStamp">Derleme zaman damgası (UTC).</param>
 /// <param name="OverlaySize">Son bölümden sonra dosyaya eklenmiş veri (yükleyiciler, imza).</param>
 /// <param name="HasSecurityDirectory">Authenticode imza dizini var mı.</param>
+/// <param name="OverlayEntropy">Overlay verisinin Shannon entropisi (ilk 1 MB örneklem; overlay yoksa 0).</param>
+/// <param name="HasTlsDirectory">PE TLS geri çağrı dizini var mı.</param>
 public sealed record PeAnalysis(
     bool Is64Bit,
     bool IsDll,
@@ -41,7 +43,9 @@ public sealed record PeAnalysis(
     int ImportedLibraryCount,
     DateTimeOffset TimeDateStamp,
     long OverlaySize,
-    bool HasSecurityDirectory);
+    bool HasSecurityDirectory,
+    double OverlayEntropy = 0,
+    bool HasTlsDirectory = false);
 
 /// <summary>
 /// PE (Windows çalıştırılabilir) dosyalarını güvenli biçimde ayrıştırır.
@@ -104,6 +108,10 @@ public static class PeAnalyzer
             }
 
             (HashSet<string> imports, int libraries) = ReadImports(reader, pe, headers);
+            long overlaySize = Math.Max(0, image.Length - lastRawEnd);
+            double overlayEntropy = overlaySize > 0 && lastRawEnd >= 0 && lastRawEnd < image.Length
+                ? Entropy(image.AsSpan((int)lastRawEnd, (int)Math.Min(overlaySize, 1024 * 1024)))
+                : 0;
             return new PeAnalysis(
                 Is64Bit: pe.Magic == PEMagic.PE32Plus,
                 IsDll: headers.IsDll,
@@ -114,8 +122,10 @@ public static class PeAnalyzer
                 Imports: imports,
                 ImportedLibraryCount: libraries,
                 TimeDateStamp: DateTimeOffset.FromUnixTimeSeconds((uint)headers.CoffHeader.TimeDateStamp),
-                OverlaySize: Math.Max(0, image.Length - lastRawEnd),
-                HasSecurityDirectory: pe.CertificateTableDirectory.Size > 0);
+                OverlaySize: overlaySize,
+                HasSecurityDirectory: pe.CertificateTableDirectory.Size > 0,
+                OverlayEntropy: overlayEntropy,
+                HasTlsDirectory: pe.ThreadLocalStorageTableDirectory.Size > 0);
         }
         catch (Exception ex) when (ex is BadImageFormatException or InvalidOperationException or ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
