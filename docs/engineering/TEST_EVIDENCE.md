@@ -37,3 +37,8 @@
 - **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 22,77 sn).
 - **Debug Testleri (Allowlist + FAZ 6):** `363/363` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase6-20261209-101927\debug-phase6.trx`.
 - **Release Testleri (Allowlist + FAZ 6):** `363/363` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 3 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase6-20261209-101927\release-phase6.trx`.
+## FAZ 7 — Quarantine v2 & Data Recovery (2026-12-09 11:02:22 +03:00, eat/kalkan-v0.6-hardening)
+- **Debug Build:** `dotnet build Kalkan.slnx -c Debug --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 6,51 sn).
+- **Release Build:** `dotnet build Kalkan.slnx -c Release --verbosity minimal` → `ExitCode: 0` (0 uyarı, 0 hata, 7,57 sn).
+- **Debug Testleri (Allowlist + FAZ 7):** `367/367` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase7-20261209-110222\debug-phase7.trx`.
+- **Release Testleri (Allowlist + FAZ 7):** `367/367` başarılı, `0` başarısız, `0` atlandı (`ExitCode: 0`, 2 sn). Kanıt: `C:\Users\msahi\Desktop\Kalkan_Audit\TestResults\phase7-20261209-110222\release-phase7.trx`.

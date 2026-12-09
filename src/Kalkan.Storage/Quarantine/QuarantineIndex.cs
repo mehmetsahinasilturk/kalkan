@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Kalkan.Core.Hashing;
 using Microsoft.Data.Sqlite;
 
@@ -12,6 +14,9 @@ internal sealed class QuarantineIndex
 {
     private const string SelectColumns =
         "id, original_path, sha256, length, threat_name, engine, quarantined_at, status, status_changed_at";
+
+    private static readonly byte[] s_dpapiPrefix = Encoding.ASCII.GetBytes("DP01");
+    private static readonly byte[] s_dpapiEntropy = Encoding.UTF8.GetBytes("Kalkan.Quarantine.Key.v2");
 
     private readonly KalkanDatabase _database;
 
@@ -36,7 +41,7 @@ internal sealed class QuarantineIndex
         command.Parameters.AddWithValue("$threat", item.ThreatName);
         command.Parameters.AddWithValue("$engine", (object?)item.Engine ?? DBNull.Value);
         command.Parameters.AddWithValue("$at", Format(item.QuarantinedAt));
-        command.Parameters.AddWithValue("$key", secrets.Key);
+        command.Parameters.AddWithValue("$key", ProtectKey(secrets.Key));
         command.Parameters.AddWithValue("$iv", secrets.Iv);
         command.Parameters.AddWithValue("$attributes", (int)secrets.Attributes);
         command.Parameters.AddWithValue("$created", secrets.CreationTimeUtc.ToString("O", CultureInfo.InvariantCulture));
@@ -128,11 +133,45 @@ internal sealed class QuarantineIndex
         }
 
         return new QuarantineSecrets(
-            (byte[])reader.GetValue(0),
+            UnprotectKey((byte[])reader.GetValue(0)),
             (byte[])reader.GetValue(1),
             (FileAttributes)reader.GetInt32(2),
             DateTime.Parse(reader.GetString(3), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
             DateTime.Parse(reader.GetString(4), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+    }
+
+    private static byte[] ProtectKey(byte[] rawKey)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return rawKey;
+        }
+
+        byte[] protectedBytes = ProtectedData.Protect(rawKey, s_dpapiEntropy, DataProtectionScope.CurrentUser);
+        byte[] result = new byte[s_dpapiPrefix.Length + protectedBytes.Length];
+        s_dpapiPrefix.CopyTo(result, 0);
+        protectedBytes.CopyTo(result, s_dpapiPrefix.Length);
+        return result;
+    }
+
+    private static byte[] UnprotectKey(byte[] storedKey)
+    {
+        if (OperatingSystem.IsWindows()
+            && storedKey.Length > s_dpapiPrefix.Length
+            && storedKey.AsSpan(0, s_dpapiPrefix.Length).SequenceEqual(s_dpapiPrefix))
+        {
+            try
+            {
+                return ProtectedData.Unprotect(storedKey[s_dpapiPrefix.Length..], s_dpapiEntropy, DataProtectionScope.CurrentUser);
+            }
+            catch (CryptographicException ex)
+            {
+                throw new QuarantineException($"Karantina anahtarı çözülemedi (DPAPI): {ex.Message}", ex);
+            }
+        }
+
+        // Geriye dönük uyumluluk: KALKANQ1 döneminden kalan ham 32 baytlık anahtarlar.
+        return storedKey;
     }
 
     private static QuarantineItem ReadItem(SqliteDataReader reader) => new(

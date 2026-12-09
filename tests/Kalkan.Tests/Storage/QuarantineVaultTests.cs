@@ -46,7 +46,7 @@ public sealed class QuarantineVaultTests : IDisposable
         File.Exists(path).ShouldBeFalse("özgün dosya kasaya taşınmalı");
         string vaultFile = Path.Combine(_vault.Directory, item.Id + QuarantineVault.VaultFileExtension);
         byte[] stored = File.ReadAllBytes(vaultFile);
-        stored.Length.ShouldBe(content.Length + 8);
+        stored.Length.ShouldBe(content.Length + 45);
         System.Text.Encoding.ASCII.GetString(stored, 8, stored.Length - 8).ShouldNotContain("KALKAN-HARMLESS", customMessage: "kasa içeriği düz metin olmamalı");
 
         item.OriginalPath.ShouldBe(path);

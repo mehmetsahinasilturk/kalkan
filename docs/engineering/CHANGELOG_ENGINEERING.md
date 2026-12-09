@@ -29,3 +29,7 @@
 ## FAZ 6 (2026-12-09) — COMPLETE
 - `RealtimeMonitor` `DropOldest` taşmasında `OnItemDropped` ile `_pending` temizliği ve `DroppedEvents` sayacı düzeltildi; `Enqueue` atomik hale getirildi.
 - `tests\Kalkan.Tests\Service\RealtimeReliabilityTests.cs` (3 test) eklendi.
+## FAZ 7 (2026-12-09) — COMPLETE
+- `QuarantineVault` 64 KB parçalı AES-256-GCM + AAD (`KALKANQ2`) biçimine yükseltildi; `KALKANQ1` geriye dönük okuma korundu.
+- `QuarantineIndex` Windows üzerinde DPAPI (`DP01`) anahtar koruması eklendi; geri yükleme kasa içi doğrulama sonrası atomik taşınır.
+- `tests\Kalkan.Tests\Storage\QuarantineV2Tests.cs` (4 test) eklendi.

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Kalkan.Core.Hashing;
@@ -32,7 +33,11 @@ public sealed class QuarantineVault
     public const string VaultFileExtension = ".kq";
 
     private const int BufferSize = 1024 * 1024;
-    private static readonly byte[] s_magic = Encoding.ASCII.GetBytes("KALKANQ1");
+    private const int GcmChunkSize = 64 * 1024;
+    private const int GcmNonceSize = 12;
+    private const int GcmTagSize = 16;
+    private static readonly byte[] s_magicV1 = Encoding.ASCII.GetBytes("KALKANQ1");
+    private static readonly byte[] s_magicV2 = Encoding.ASCII.GetBytes("KALKANQ2");
 
     private readonly QuarantineIndex _index;
     private readonly ProtectedPaths _protectedPaths;
@@ -143,7 +148,7 @@ public sealed class QuarantineVault
             await using (input)
             {
                 length = input.Length;
-                hash = await EncryptToAsync(input, tempPath, key, iv, cancellationToken);
+                hash = await EncryptV2ToAsync(input, tempPath, id, key, cancellationToken);
             }
 
             if (request.ExpectedSha256 is { } expected && expected != hash)
@@ -170,6 +175,10 @@ public sealed class QuarantineVault
         {
             TryDelete(vaultPath);
             throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
         }
 
         // Kasa kopyası ve kayıt hazır; artık özgün dosya silinebilir.
@@ -228,10 +237,11 @@ public sealed class QuarantineVault
             System.IO.Directory.CreateDirectory(parent);
         }
 
-        string tempPath = $"{destination}.kalkan-restore-{item.ShortId}.tmp";
+        // Doğrulanmamış veri hedef dizine hiç yazılmaz; önce kasa içinde çözülüp doğrulanır.
+        string tempPath = Path.Combine(Directory, $".restore-{item.ShortId}-{Guid.NewGuid():N}.tmp");
         try
         {
-            Sha256Hash hash = await DecryptToAsync(vaultPath, tempPath, secrets.Key, secrets.Iv, cancellationToken);
+            Sha256Hash hash = await DecryptToAsync(vaultPath, tempPath, item.Id, secrets.Key, secrets.Iv, cancellationToken);
             if (hash != item.Sha256)
             {
                 throw new QuarantineException("Kasa dosyası bozulmuş (SHA-256 uyuşmuyor); geri yükleme iptal edildi.");
@@ -243,6 +253,10 @@ public sealed class QuarantineVault
         {
             TryDelete(tempPath);
             throw;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(secrets.Key);
         }
 
         TryRestoreMetadata(destination, secrets);
@@ -286,23 +300,64 @@ public sealed class QuarantineVault
 
     private string GetVaultPath(string id) => Path.Combine(Directory, id + VaultFileExtension);
 
-    private static async Task<Sha256Hash> EncryptToAsync(Stream input, string outputPath, byte[] key, byte[] iv, CancellationToken cancellationToken)
+    private static async Task<Sha256Hash> EncryptV2ToAsync(Stream input, string outputPath, string itemId, byte[] key, CancellationToken cancellationToken)
     {
-        using var transform = new AesCtrTransform(key, iv);
+        using var aesGcm = new AesGcm(key, GcmTagSize);
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        byte[] plainBuffer = ArrayPool<byte>.Shared.Rent(GcmChunkSize);
+        byte[] cipherBuffer = ArrayPool<byte>.Shared.Rent(GcmChunkSize);
+        byte[] chunkHeader = new byte[4 + 1 + GcmNonceSize + GcmTagSize];
+        byte[] chunkSizeBytes = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(chunkSizeBytes, GcmChunkSize);
+
         try
         {
             await using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan);
-            await output.WriteAsync(s_magic, cancellationToken);
+            await output.WriteAsync(s_magicV2, cancellationToken);
+            await output.WriteAsync(chunkSizeBytes, cancellationToken);
 
-            int read;
-            while ((read = await input.ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken)) > 0)
+            long remaining = input.Length;
+            int chunkIndex = 0;
+            do
             {
-                hasher.AppendData(buffer, 0, read);
-                transform.Transform(buffer.AsSpan(0, read));
-                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                int toRead = (int)Math.Min(GcmChunkSize, remaining);
+                int read = 0;
+                while (read < toRead)
+                {
+                    int n = await input.ReadAsync(plainBuffer.AsMemory(read, toRead - read), cancellationToken);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    read += n;
+                }
+
+                remaining -= read;
+                bool isFinal = remaining <= 0;
+                if (read > 0)
+                {
+                    hasher.AppendData(plainBuffer, 0, read);
+                }
+
+                Span<byte> nonce = chunkHeader.AsSpan(5, GcmNonceSize);
+                Span<byte> tag = chunkHeader.AsSpan(5 + GcmNonceSize, GcmTagSize);
+                RandomNumberGenerator.Fill(nonce);
+                BinaryPrimitives.WriteInt32LittleEndian(chunkHeader.AsSpan(0, 4), read);
+                chunkHeader[4] = isFinal ? (byte)1 : (byte)0;
+
+                byte[] aad = BuildChunkAad(itemId, chunkIndex, isFinal, read);
+                aesGcm.Encrypt(nonce, plainBuffer.AsSpan(0, read), cipherBuffer.AsSpan(0, read), tag, aad);
+
+                await output.WriteAsync(chunkHeader, cancellationToken);
+                if (read > 0)
+                {
+                    await output.WriteAsync(cipherBuffer.AsMemory(0, read), cancellationToken);
+                }
+
+                chunkIndex++;
             }
+            while (remaining > 0);
 
             // Özgün dosya silinmeden önce kasa kopyasının gerçekten diske yazıldığından emin ol.
             output.Flush(flushToDisk: true);
@@ -310,26 +365,160 @@ public sealed class QuarantineVault
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+            ArrayPool<byte>.Shared.Return(plainBuffer, clearArray: true);
+            ArrayPool<byte>.Shared.Return(cipherBuffer, clearArray: true);
         }
     }
 
-    private static async Task<Sha256Hash> DecryptToAsync(string vaultPath, string outputPath, byte[] key, byte[] iv, CancellationToken cancellationToken)
+    private static async Task<Sha256Hash> DecryptToAsync(
+        string vaultPath,
+        string outputPath,
+        string itemId,
+        byte[] key,
+        byte[] iv,
+        CancellationToken cancellationToken)
+    {
+        await using var input = new FileStream(vaultPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+        byte[] header = new byte[s_magicV1.Length];
+        try
+        {
+            await input.ReadExactlyAsync(header, cancellationToken);
+        }
+        catch (EndOfStreamException ex)
+        {
+            throw new QuarantineException("Kasa dosyası bozuk veya eksik.", ex);
+        }
+
+        if (header.AsSpan().SequenceEqual(s_magicV2))
+        {
+            return await DecryptV2FromStreamAsync(input, outputPath, itemId, key, cancellationToken);
+        }
+
+        if (header.AsSpan().SequenceEqual(s_magicV1))
+        {
+            return await DecryptV1FromStreamAsync(input, outputPath, key, iv, cancellationToken);
+        }
+
+        throw new QuarantineException("Kasa dosyası tanınmayan biçimde.");
+    }
+
+    private static async Task<Sha256Hash> DecryptV2FromStreamAsync(
+        Stream input,
+        string outputPath,
+        string itemId,
+        byte[] key,
+        CancellationToken cancellationToken)
+    {
+        byte[] chunkSizeBytes = new byte[4];
+        try
+        {
+            await input.ReadExactlyAsync(chunkSizeBytes, cancellationToken);
+        }
+        catch (EndOfStreamException ex)
+        {
+            throw new QuarantineException("Kasa başlığı eksik (KALKANQ2).", ex);
+        }
+
+        int chunkSize = BinaryPrimitives.ReadInt32LittleEndian(chunkSizeBytes);
+        if (chunkSize is <= 0 or > 4 * 1024 * 1024)
+        {
+            throw new QuarantineException("Kasa parça boyutu geçersiz (KALKANQ2).");
+        }
+
+        using var aesGcm = new AesGcm(key, GcmTagSize);
+        using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] cipherBuffer = ArrayPool<byte>.Shared.Rent(chunkSize);
+        byte[] plainBuffer = ArrayPool<byte>.Shared.Rent(chunkSize);
+        byte[] chunkHeader = new byte[4 + 1 + GcmNonceSize + GcmTagSize];
+
+        try
+        {
+            await using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan);
+            int chunkIndex = 0;
+            bool sawFinal = false;
+
+            while (!sawFinal)
+            {
+                try
+                {
+                    await input.ReadExactlyAsync(chunkHeader, cancellationToken);
+                }
+                catch (EndOfStreamException ex)
+                {
+                    throw new QuarantineException("Kasa dosyası kesilmiş veya eksik (KALKANQ2).", ex);
+                }
+
+                int plainLen = BinaryPrimitives.ReadInt32LittleEndian(chunkHeader.AsSpan(0, 4));
+                byte isFinalByte = chunkHeader[4];
+                if (plainLen < 0 || plainLen > chunkSize || (isFinalByte != 0 && isFinalByte != 1))
+                {
+                    throw new QuarantineException("Kasa parça başlığı bozuk (KALKANQ2).");
+                }
+
+                bool isFinal = isFinalByte == 1;
+                if (plainLen > 0)
+                {
+                    try
+                    {
+                        await input.ReadExactlyAsync(cipherBuffer.AsMemory(0, plainLen), cancellationToken);
+                    }
+                    catch (EndOfStreamException ex)
+                    {
+                        throw new QuarantineException("Kasa parça verisi eksik (KALKANQ2).", ex);
+                    }
+                }
+
+                ReadOnlySpan<byte> nonce = chunkHeader.AsSpan(5, GcmNonceSize);
+                ReadOnlySpan<byte> tag = chunkHeader.AsSpan(5 + GcmNonceSize, GcmTagSize);
+                byte[] aad = BuildChunkAad(itemId, chunkIndex, isFinal, plainLen);
+
+                try
+                {
+                    aesGcm.Decrypt(nonce, cipherBuffer.AsSpan(0, plainLen), tag, plainBuffer.AsSpan(0, plainLen), aad);
+                }
+                catch (AuthenticationTagMismatchException ex)
+                {
+                    throw new QuarantineException("Kasa dosyası bozulmuş veya bütünlük doğrulamasından geçemedi (AES-GCM); geri yükleme iptal edildi.", ex);
+                }
+
+                if (plainLen > 0)
+                {
+                    hasher.AppendData(plainBuffer, 0, plainLen);
+                    await output.WriteAsync(plainBuffer.AsMemory(0, plainLen), cancellationToken);
+                }
+
+                sawFinal = isFinal;
+                chunkIndex++;
+            }
+
+            if (input.Position != input.Length)
+            {
+                throw new QuarantineException("Kasa dosyası sonunda beklenmeyen artık veri bulundu (KALKANQ2).");
+            }
+
+            output.Flush(flushToDisk: true);
+            return HashFrom(hasher);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(cipherBuffer, clearArray: true);
+            ArrayPool<byte>.Shared.Return(plainBuffer, clearArray: true);
+        }
+    }
+
+    private static async Task<Sha256Hash> DecryptV1FromStreamAsync(
+        Stream input,
+        string outputPath,
+        byte[] key,
+        byte[] iv,
+        CancellationToken cancellationToken)
     {
         using var transform = new AesCtrTransform(key, iv);
         using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
         try
         {
-            await using var input = new FileStream(vaultPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
-            byte[] header = new byte[s_magic.Length];
-            await input.ReadExactlyAsync(header, cancellationToken);
-            if (!header.AsSpan().SequenceEqual(s_magic))
-            {
-                throw new QuarantineException("Kasa dosyası tanınmayan biçimde.");
-            }
-
-            await using var output = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan);
+            await using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.SequentialScan);
             int read;
             while ((read = await input.ReadAsync(buffer.AsMemory(0, BufferSize), cancellationToken)) > 0)
             {
@@ -346,6 +535,9 @@ public sealed class QuarantineVault
             ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
     }
+
+    private static byte[] BuildChunkAad(string itemId, int chunkIndex, bool isFinal, int plainLength)
+        => Encoding.UTF8.GetBytes($"KALKANQ2:{itemId}:{chunkIndex}:{(isFinal ? 1 : 0)}:{plainLength}");
 
     private static Sha256Hash HashFrom(IncrementalHash hasher)
     {

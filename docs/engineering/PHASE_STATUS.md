@@ -13,4 +13,5 @@
 | FAZ 4 — Unified Scanning Architecture | COMPLETE | PASS | PASS | PASS | P0-2 kapatıldı; Debug/Release 357/357 (`phase4-20261208-235349`) |
 | FAZ 5 — Scan Cache, TOCTOU & Integrity | COMPLETE | PASS | PASS | PASS | P1-2 kapatıldı; Debug/Release 360/360 (`phase5-20261208-235808`) |
 | FAZ 6 — Realtime Protection Reliability | COMPLETE | PASS | PASS | PASS | P1-3 kapatıldı; Debug/Release 363/363 (`phase6-20261209-101927`) |
-| FAZ 7–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
+| FAZ 7 — Quarantine v2 & Data Recovery | COMPLETE | PASS | PASS | PASS | P1-5 kapatıldı; Debug/Release 367/367 (`phase7-20261209-110222`) |
+| FAZ 8–15 | NOT_STARTED | — | — | — | `MASTER_PLAN.md` sırasına göre |
